@@ -4,7 +4,7 @@ One private place where a business sees its clients, its work and its money, and
 
 It is built from parts. A business takes the core, the modules it needs, the connectors for its systems and its own look.
 
-**Status:** built and tested with invented data. No live hub yet. First business: Remote Accounting Team.
+**Status:** built and tested with invented data. No live hub yet. First business: Remote Accounting Team. Private demo: https://claude.ai/artifact/CrqEMQ2YCqCCPEG8iQbvZj
 
 ## Who it fits
 
