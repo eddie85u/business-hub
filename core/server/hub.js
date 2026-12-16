@@ -39,10 +39,11 @@ async function currentUser(request, env) {
 }
 
 /* modules, connectors: the ones this business turned on. others: the ones it left out, as { title, adds }, to suggest them.
-   settings: this business's own starting values. */
-export function createHub({ modules, connectors = [], others = [], settings = {} }) {
+   settings: this business's own starting values. documents: its templates, already read (modules/documents/rules.js). */
+export function createHub({ modules, connectors = [], others = [], settings = {}, documents = [] }) {
   for (const m of modules) for (const n of m.needs ?? []) if (!modules.some((x) => x.name === n)) throw new Error(`The ${m.name} module needs the ${n} module`);
   const reg = registry([base, ...modules]);
+  reg.documents = documents;
   // Setting: [key, type, label, { default, ... }].
   reg.settings = [...modules, ...connectors].flatMap((m) => m.settings ?? []).map(([key, type, label, o]) => [key, type, label, { ...o, default: settings[key] ?? o.default }]);
   const ownersOnly = (ctx) => { if (ctx.user.role !== 'owner') throw new Refused(403, 'Owners only'); };
@@ -57,6 +58,7 @@ export function createHub({ modules, connectors = [], others = [], settings = {}
       data[name] = await ctx.read(name);
     }
     const out = { currency: (await ctx.settings()).currency ?? 'USD', user: { name: user.name, role: user.role, person_id: user.person_id }, meta, data, local: Boolean(env.DEV_LOGIN) };
+    for (const m of modules) Object.assign(out, m.gives?.(ctx));
     if (user.role === 'owner') {
       const runs = (await db.prepare('SELECT * FROM connections').all()).results;
       const held = (await db.prepare('SELECT source, kind, external_id, reason FROM held LIMIT 200').all()).results;

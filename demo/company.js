@@ -45,6 +45,21 @@ export function seed({ today, modules }) {
       [3, null, 'meeting', 'Met Kim and their IT lead. They want to know how logins are handled.', at(-22), ...olivia], [6, null, 'email', 'Agreement sent. Jo will sign this week.', at(-3), ...olivia],
       [null, 2, 'call', 'Robin: the last two owner statements were on time. Much better.', at(-14), ...leo]]));
   }
+  if (on('hiring')) {
+    out.push(ins('candidates', 'id, name, role, email, country, client_id, source, owner, english, test_result, stage_id, position, stage_since, asks_cents, pay_cents, expected_start, next_step, next_date, notes, lost_reason', [
+      [1, 'Mara Demo', 'Accounting Clerk', 'mara@demo.test', 'Colombia', 1, 'LinkedIn', 'Leo', 'C1', '92 of 100', 5, 1, d(-1), 120000, 115000, d(18), 'Hear back on the offer', d(1), 'Three years in property accounting.', null],
+      [2, 'Teo Demo', 'Senior Accountant', 'teo@demo.test', 'Argentina', null, 'Referral', 'Olivia', 'B2', '84 of 100', 4, 1, d(-3), 190000, null, null, 'Meets Robin on a call', d(2), null, null],
+      [3, 'Luz Demo', 'Accounting Clerk', null, 'Peru', 1, 'LinkedIn', 'Leo', 'B2', null, 3, 1, d(-9), 110000, null, null, 'Send back the test', d(-1), null, null],
+      [4, 'Gael Demo', 'Accounting Clerk', null, 'Mexico', null, 'Website', 'Leo', null, null, 1, 1, d(-1), null, null, null, 'First call', d(3), null, null],
+      [5, 'Nico Demo', 'Accounting Clerk', null, 'Chile', null, 'Website', 'Leo', null, null, 1, 2, d(-7), null, null, null, null, null, null, null],
+      [6, 'Vera Demo', 'Controller', null, 'Colombia', null, 'Referral', 'Olivia', 'C1', null, 7, 1, d(-20), 420000, null, null, null, null, null, 'Asks more than the role pays. Good for a bigger one']]));
+    out.push(ins('candidate_notes', 'candidate_id, kind, body, at, author, email', [
+      [1, 'call', 'Clear English, knows the same system Harbor uses.', at(-10), 'Leo', 'lead@demo.test'], [1, 'meeting', 'Met Pat. They want her to start next month.', at(-2), 'Leo', 'lead@demo.test'], [1, 'moved', 'Client interview to Offer', at(-1), 'Olivia', 'owner@demo.test']]));
+  }
+  if (on('documents') && on('crm')) {
+    out.push(ins('documents', 'id, template, title, number, client_id, deal_id, status, typed, made_on', [
+      [1, 'nda', 'Mutual NDA', null, 3, 7, 'draft', '{}', d(-15)], [2, 'agreement', 'Services agreement', 'BRC-8034', 3, 7, 'draft', JSON.stringify({ duties: 'Close the books each month\nCash flow report each week\nReview the work of the clerk' }), d(-15)]]));
+  }
   if (on('services')) {
     const start = { 1: `${m(-6)}-01`, 2: `${m(-4)}-03`, 3: d(-9), 4: `${m(-3)}-01`, 5: `${m(-1)}-12` };
     out.push(ins('engagements', 'id, client_id, role, agreement_no, fee_cents, hours_week, start_date, scope, scope_triggers', [

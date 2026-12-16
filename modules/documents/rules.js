@@ -1,0 +1,68 @@
+// Document templates: plain text files with blanks. Read when a hub is built, so a mistake in one stops the build and not a signature.
+/* title: NDA
+   for: client            client or person
+   when: won              won or hired: prepared by itself then. Empty: only by hand
+   once: yes              one per client or person, not one per deal
+   number: yes            gives it a number like HRB-5521
+   note: shown to the owner, never printed
+   field start: Start date | deal.start, same | date
+   ---
+   Text with {{start}}
+
+   A field is: name, label, where its value comes from (the first that has one), and marks:
+   date, long (several lines), optional (left out when empty), theirs (they can write it when they sign). */
+const SOURCES = /^(us|client|person|deal|candidate|signed)\.[\w-]+$|^(same|today)$|^= /;
+const MARKS = ['date', 'long', 'optional', 'theirs'];
+export function parseTemplate(name, text) {
+  const stop = (why) => { throw new Error(`Template ${name}: ${why}`); };
+  const [head, ...rest] = text.replace(/\r/g, '').split(/^---$/m);
+  if (!rest.length) stop('a line with --- goes between the settings and the text');
+  const t = { name, fields: [], body: rest.join('---').trim() };
+  for (const line of head.split('\n').filter((l) => l.trim())) {
+    const m = /^(field )?([\w-]+): *(.*)$/.exec(line);
+    if (!m) stop(`can't read "${line}"`);
+    if (!m[1]) { t[m[2]] = m[3].trim(); continue; }
+    const [label, from = '', marks = ''] = m[3].split('|').map((x) => x.trim());
+    const sources = from.startsWith('= ') ? [from] : from.split(',').map((x) => x.trim()).filter(Boolean);
+    for (const s of sources) if (!SOURCES.test(s)) stop(`"${s}" is not a place a value can come from`);
+    const on = marks.split(',').map((x) => x.trim()).filter(Boolean);
+    for (const x of on) if (!MARKS.includes(x)) stop(`"${x}" is not a mark`);
+    t.fields.push({ key: m[2], label, from: sources, ...Object.fromEntries(on.map((x) => [x, true])) });
+  }
+  if (!t.title || !['client', 'person'].includes(t.for)) stop('it needs a title, and "for: client" or "for: person"');
+  if (t.when && !['won', 'hired'].includes(t.when)) stop('"when" is won or hired');
+  if (t.number) t.fields.unshift({ key: 'number', label: 'Number', from: [] });
+  for (const [, key] of t.body.matchAll(/\{\{(\w+)\}\}/g)) if (!t.fields.some((f) => f.key === key)) stop(`{{${key}}} has no field`);
+  return t;
+}
+
+const longDate = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+const clean = (v) => String(v).replace(/[|{}`]/g, ' ').replace(/==|\*\*/g, '').trim();
+/* facts: { 'client.legal_name': ... }. typed: what someone wrote in this document. same: what they wrote in others for the same client or person.
+   Gives each field with its value and where it came from, the text, and the labels of what is still missing. */
+export function fill(template, facts, typed = {}, same = {}) {
+  const fields = template.fields.map((f) => {
+    if (typed[f.key]) return { ...f, value: typed[f.key], source: 'typed' };
+    if (f.key === 'number' && facts.number) return { ...f, value: facts.number, source: 'auto' };
+    for (const s of f.from) {
+      const v = s.startsWith('= ') ? s.slice(2) : s === 'same' ? same[f.key] : facts[s];
+      if (v) return { ...f, value: String(v), source: s.split(/[. ]/)[0] };
+    }
+    return { ...f, value: '', source: null };
+  });
+  const by = Object.fromEntries(fields.map((f) => [f.key, f]));
+  const lines = (f) => f.value.split('\n').map((x) => clean(x.replace(/^\s*[-*•]\s*/, ''))).filter(Boolean);
+  const blank = (f) => (f.optional ? '' : f.theirs ? '______________________' : `==${f.label}==`);
+  const text = template.body
+    .replace(/^\|[^|]*\| *\{\{(\w+)\}\} *\|\n/gm, (row, k) => (by[k].optional && !by[k].value ? '' : row)) // an optional line with nothing to say is left out
+    .replace(/^\{\{(\w+)\}\}$/gm, (_, k) => (by[k].long && by[k].value ? lines(by[k]).map((x) => `- ${x}`).join('\n') : `{{${k}}}`))
+    .replace(/\{\{(\w+)\}\}/g, (_, k) => { const f = by[k]; return !f.value ? blank(f) : f.date && /^\d{4}-\d{2}-\d{2}$/.test(f.value) ? longDate(f.value) : lines(f).join('; '); });
+  return { fields, text, missing: fields.filter((f) => !f.value && !f.optional && !f.theirs).map((f) => f.label) };
+}
+
+// HRB-5521: three letters of the name, consonants first, and four digits that say nothing about how many there are.
+export function code(name, digits) {
+  const word = name.normalize('NFD').toUpperCase().replace(/[^A-Z]/g, '') || 'DOC';
+  const letters = (word[0] + word.slice(1).replace(/[AEIOU]/g, '') + word.slice(1)).slice(0, 3).padEnd(3, 'X');
+  return `${letters}-${String(1000 + (digits % 9000))}`;
+}

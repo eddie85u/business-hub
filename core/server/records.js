@@ -86,7 +86,7 @@ export function context(reg, env, user) {
     return { ok: true };
   }
 
-  const ctx = { db, env, user, reg, Refused, canRead, canWrite, fieldsOf, read, insert, audit, settings, save, remove,
+  const ctx = { db, env, user, reg, Refused, money: (c, currency) => (c / 100).toLocaleString('en-US', { style: 'currency', currency, minimumFractionDigits: c % 100 ? 2 : 0 }), canRead, canWrite, fieldsOf, read, insert, audit, settings, save, remove,
     today: new Date().toISOString().slice(0, 10), stamp: () => ({ at: new Date().toISOString(), author: user.name, email: user.email }) };
   return ctx;
 }

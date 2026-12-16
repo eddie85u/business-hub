@@ -1,5 +1,5 @@
 // Draws the small part of Markdown our guides use. It builds elements, never HTML text, so a guide can't inject anything.
-const inline = (h, s) => s.split(/(\*\*.+?\*\*|`[^`]+`)/).map((x) => (/^\*\*.+\*\*$/.test(x) ? h('b', {}, inline(h, x.slice(2, -2))) : /^`.+`$/.test(x) ? h('code', {}, x.slice(1, -1)) : x));
+const inline = (h, s) => s.split(/(\*\*.+?\*\*|==.+?==|`[^`]+`)/).map((x) => (/^==.+==$/.test(x) ? h('mark', {}, x.slice(2, -2)) : /^\*\*.+\*\*$/.test(x) ? h('b', {}, inline(h, x.slice(2, -2))) : /^`.+`$/.test(x) ? h('code', {}, x.slice(1, -1)) : x));
 const cells = (l) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
 
 export function markdown(h, text, copy) {

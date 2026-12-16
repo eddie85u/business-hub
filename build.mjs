@@ -1,8 +1,9 @@
 // node build.mjs <hub.config.js> <folder>: puts together one business's hub from the parts its config names.
 // Writes public/ (the page), migrations/ (the tables) and worker.js (the server). Nothing in that folder is edited by hand.
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseTemplate } from './modules/documents/rules.js';
 
 const LIB = dirname(fileURLToPath(import.meta.url));
 const load = async (file) => (await import(pathToFileURL(file))).default;
@@ -53,6 +54,9 @@ export async function build(configFile, outDir) {
   // What this business left out, so Setup can say what turning it on would add.
   const others = [];
   for (const name of readdirSync(join(LIB, 'modules'))) if (existsSync(join(LIB, 'modules', name, 'server.js')) && !config.modules.includes(name)) { const { title, adds } = await load(join(LIB, 'modules', name, 'server.js')); others.push({ title, adds }); }
+  // The business's own document templates, or the examples. They go to the server only: nobody can open them from the page.
+  const papers = resolve(home, config.documents ?? join(LIB, 'modules/documents/templates'));
+  const documents = config.modules.includes('documents') ? readdirSync(papers).filter((f) => f.endsWith('.md') && f !== 'README.md').sort().map((f) => parseTemplate(f.replace(/^\d+-|\.md$/g, ''), readFileSync(join(papers, f), 'utf8'))) : [];
   const path = (f) => { const p = relative(out, f).replaceAll('\\', '/'); return p.startsWith('.') ? p : `./${p}`; };
   writeFileSync(join(out, 'worker.js'), `// Written by build.mjs from hub.config.js.
 import { createHub } from '${path(join(LIB, 'core/server/hub.js'))}';
@@ -64,6 +68,7 @@ export default createHub({
   connectors: [${ids(connectors, 'c').map(([id]) => id).join(', ')}],
   others: ${JSON.stringify(others)},
   settings: ${JSON.stringify(config.settings ?? {})},
+  documents: ${JSON.stringify(documents)},
 });
 `);
   return { config, out, pub };

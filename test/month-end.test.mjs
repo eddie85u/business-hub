@@ -123,7 +123,7 @@ test('hours from a tracker: added up by day, never over what someone typed, and 
 
 test('the demo: last month is half done, with something of each kind', async () => {
   for (const [today, last] of [['2026-12-16', 202611], ['2027-01-02', 202612], ['2027-03-31', 202702]]) {
-    const modules = ['financials', 'crm', 'services', 'month-end', 'workload', 'reviews', 'guides'];
+    const modules = ['financials', 'crm', 'services', 'month-end', 'workload', 'reviews', 'documents', 'hiring', 'guides'];
     const { call, db } = await hub({ rows: false, env: { ALEGRA_EMAIL: 'a', ALEGRA_TOKEN: 'b', FETCH: fakeAlegra({ today, modules }) } });
     db.sql.exec(seed({ today, modules }));
     for (let more = true; more;) ({ data: { more } } = await call('owner@demo.test', 'POST', '/api/sync', { name: 'alegra' }));

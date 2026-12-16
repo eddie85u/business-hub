@@ -32,6 +32,8 @@ Hubs are in English for now, and the CSV import reads column names in English an
 | `modules/month-end` | Pick a month: what to invoice and what to pay, already worked out from the contracts, the start dates and the hours, with ticks and notes. An assistant can use only this page | `services` |
 | `modules/workload` | Weekly work per seat, and a warning when it grows past the agreement | `services` |
 | `modules/reviews` | 30-day, 60-day and quarterly reviews, surveys, action plan | `services` |
+| `modules/documents` | NDAs, agreements and offers that write themselves from [your own templates](modules/documents/templates/README.md) when a deal is won or someone is hired. A person checks, prints and sends them | |
+| `modules/hiring` | Board of candidates with your own stages. Once hired, they join your people | |
 | `modules/guides` | The business's own processes and AI prompts | |
 | `connectors/` | Alegra and CSV files. Others follow [one contract](connectors/README.md) | |
 | `themes/` | [The look](themes/README.md): colours, letters and logo | |
@@ -42,7 +44,7 @@ Each module works alone and gets better with others. With deals, the forecast co
 
 ## Start a hub for a business
 
-1. New private repo for that business. Copy `examples/starter/hub.config.js` and choose modules, connectors and settings.
+1. New private repo for that business. Copy `examples/starter/hub.config.js` and choose modules, connectors and settings. With `documents`, point `documents` in the config at a folder with your own templates.
 2. `node copy-to.mjs <that repo>` puts a copy of this library in it. The copy says its version.
 3. Add a `theme/` and, if it needs something of its own, `modules/` or `connectors/` next to the config. Those win over the ones here.
 4. Put it online on Cloudflare: a Worker, a D1 database and Access for the login. All have free plans; check the limits for the size of the business.

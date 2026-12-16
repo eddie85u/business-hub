@@ -103,7 +103,7 @@ test('the key never leaves the server, and a failed sync carries on later', asyn
 
 test('the invented company of the demo adds up, on any day', async () => {
   for (const today of ['2026-12-16', '2027-01-02', '2027-03-31']) {
-    const modules = ['financials', 'crm', 'services', 'month-end', 'workload', 'reviews', 'guides'];
+    const modules = ['financials', 'crm', 'services', 'month-end', 'workload', 'reviews', 'documents', 'hiring', 'guides'];
     const { call, all, db } = await hub({ rows: false, env: { ...keys, FETCH: fakeAlegra({ today, modules }) } });
     db.sql.exec(seed({ today, modules }));
     db.count.queries = 0;

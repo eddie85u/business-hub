@@ -21,6 +21,9 @@ A folder with up to four parts. Only `server.js` and `page.js` are required.
 | `routes` | Its own addresses: `'POST move-deal': fn` |
 | `receive` | Takes `invoices`, `costs`, `payments`, `balances` or `hours` from a connector or a file. Returns what it had to hold, with the reason |
 | `forecast(month, data)` | Lines this module adds to the forecast |
+| `won(ctx, deal_id)`, `hired(ctx, { candidate_id, person_id })` | Once each time a deal is won or someone is hired. Any module can add one of its own with `tell` (core/server/board.js) |
+| `facts(ctx, document)` | What a document can take from this module: `{ 'deal.amount': '$2,600' }` |
+| `gives(ctx)` | More for the page, next to the records |
 | `settings` | `[key, type, label, { default }]` |
 
 ## Slots (page.js)
@@ -37,7 +40,10 @@ Each is a function that returns a list. Nothing to say: return nothing.
 | `clientCard(client)`, `clientButtons`, `timeline(client, from, to)` | The Clients page |
 | `forecast(month)` | The same lines as the server hook |
 | `mine`, `workPage` | What a member sees about their own work |
-| `afterWon(deal, client)`, `wonHint` | What to do after a deal is won |
+| `afterWon(deal, client)`, `wonHint`, `afterHired(candidate, person)` | What to do after a deal is won or someone is hired |
+| `papers({ deal_id, client_id, candidate_id, person_id })` | The documents of a deal, client, candidate or person |
 | `personSeats(person)`, `invoiceButtons`, `actionButton`, `formNote(entity)`, `labels` | Small pieces inside other pages |
+
+A board with stages, like deals or candidates, comes from `core/board.js` (page) and `core/server/board.js` (server).
 
 To add a module: copy `guides/`, the smallest one, and add it to a `hub.config.js`. Then add it to the combinations in `test/modules.test.mjs`.

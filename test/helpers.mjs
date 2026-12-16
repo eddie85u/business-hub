@@ -7,7 +7,7 @@ import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { build } from '../build.mjs';
 
-export const ALL = ['financials', 'crm', 'services', 'month-end', 'workload', 'reviews', 'guides'];
+export const ALL = ['financials', 'crm', 'services', 'month-end', 'workload', 'reviews', 'documents', 'hiring', 'guides'];
 // Builds a hub with these modules, the way a real one is built, and loads its server and tables.
 const made = new Map();
 async function built(modules, settings) {
@@ -62,6 +62,7 @@ const ROWS = {
   reviews: `INSERT INTO reviews (id, client_id, kind, due_date) VALUES (1, 1, '30-day', '2026-12-23'), (2, 2, '30-day', '2027-01-13');
     INSERT INTO team_surveys (review_id, person_id, other) VALUES (2, 2, 'beto private');`,
   crm: "INSERT INTO deals (id, title, stage_id, position, cost_cents) VALUES (1, 'One', 1, 1, 54321), (2, 'Two', 1, 2, NULL), (3, 'Three', 2, 1, NULL);",
+  hiring: "INSERT INTO candidates (id, name, role, email, stage_id, position, asks_cents, pay_cents, expected_start) VALUES (1, 'Cleo', 'Clerk', 'cleo@x.co', 5, 1, 45678, 43219, '2027-01-04'), (2, 'Dan', 'Clerk', NULL, 1, 1, NULL, NULL, NULL);",
   guides: "INSERT INTO guides (title, body) VALUES ('Process', 'guide private');",
   financials: "INSERT INTO costs (month, label, person_id, kind, amount_cents) VALUES ('2026-12', 'Ana pay', 1, 'direct cost', 98765);",
 };

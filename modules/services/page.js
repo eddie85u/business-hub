@@ -58,6 +58,7 @@ export default {
   workPage: () => [section('Days worked', add('worklogs', 'Add a day', { date: today, days: 1 }), daysTable())],
   wonHint: () => [h('span', {}, 'Then add the seat.')],
   afterWon: (deal, client) => [h('button', { onclick: () => openForm('engagements', { client_id: client.id, billing: 'fixed', fee_cents: deal.amount_cents, start_date: deal.expected_start, term_months: 12, notice_days: 60 }, `New seat at ${client.name}`, () => { location.hash = '#clients'; }) }, 'Add the seat')],
+  afterHired: (c, p) => [owner() && h('button', { onclick: () => openForm('pay_terms', { person_id: p.id, basis: 'fixed', amount_cents: c.pay_cents, start_date: c.expected_start }, `Pay of ${p.name}`) }, 'Add their pay'), h('button', { onclick: () => openForm('assignments', { person_id: p.id, start_date: c.expected_start }, `First seat of ${p.name}`) }, 'Put them in a seat')],
   personSeats: (p) => rows('assignments').filter((a) => a.person_id === p.id && (!a.end_date || a.end_date >= today)).map((a) => label('engagements', get('engagements', a.engagement_id))),
   invoiceButtons: () => { const month = h('input', { type: 'month', value: draftMonth(), 'aria-label': 'Month to prepare' }); return can('invoices') && [month, h('button', { class: 'primary', onclick: attempt(async () => { const r = await api('POST', '/api/draft-invoices', { month: month.value }); await refresh(); toast(r.made ? `${r.made} draft${r.made > 1 ? 's' : ''} ready to check` : 'Nothing left to prepare for that month'); }) }, 'Prepare drafts')]; },
   todos() {
