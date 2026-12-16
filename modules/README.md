@@ -19,7 +19,7 @@ A folder with up to four parts. Only `server.js` and `page.js` are required.
 | `after(ctx, entity, row, before, id)` | After it |
 | `own` | Which rows a member may see and write |
 | `routes` | Its own addresses: `'POST move-deal': fn` |
-| `receive` | Takes `invoices`, `costs`, `payments` or `balances` from a connector or a file. Returns what it had to hold, with the reason |
+| `receive` | Takes `invoices`, `costs`, `payments`, `balances` or `hours` from a connector or a file. Returns what it had to hold, with the reason |
 | `forecast(month, data)` | Lines this module adds to the forecast |
 | `settings` | `[key, type, label, { default }]` |
 

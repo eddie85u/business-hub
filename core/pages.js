@@ -1,8 +1,7 @@
 // The pages every hub has: Today, Team and Setup. What fills them comes from the modules, through slots.
 import { dateOrder, guess, KINDS as FILES, parse, toItems } from '../connectors/csv/csv.js';
-import { S, add, api, attempt, closeDialog, count, h, has, owner, refresh, rows, section, show, slot, soon, table, tag, toast, when } from './kernel.js';
+import { S, add, api, attempt, closeDialog, count, h, has, owner, refresh, rows, section, show, slot, staff, soon, table, tag, toast, when } from './kernel.js';
 
-const isMember = () => S.user.role === 'member';
 
 /* ---------- today ---------- */
 const missing = () => slot('coverage').filter((c) => !c.have);
@@ -23,7 +22,7 @@ function todayPage() {
 /* ---------- team ---------- */
 const teamPage = () => [
   section('People', add('people', 'Add person', { status: 'active' }), table('people', rows('people'), [['Name', (p) => p.name], has('engagements') && ['Seats now', (p) => slot('personSeats', p).join('; ')], ['Status', (p) => tag(p.status)]].filter(Boolean), 'No people yet.')),
-  owner() && section('Who can log in', add('users', 'Add login', { role: 'member', active: 1 }), h('p', { class: 'muted' }, 'Owners see everything. Leads see client work, but no costs, financials or team surveys. Members see only their own work, with no fees.'), table('users', rows('users'), [['Name', (u) => u.name], ['Email', (u) => u.email], ['Access', (u) => tag(u.active ? u.role : 'off')]], 'No logins.')),
+  owner() && section('Who can log in', add('users', 'Add login', { role: 'member', active: 1 }), h('p', { class: 'muted' }, 'Owners see everything. Leads see client work, but no costs, financials or team surveys. Members see only their own work, with no fees. Assistants see only the month end list, with what each client pays and each person earns.'), table('users', rows('users'), [['Name', (u) => u.name], ['Email', (u) => u.email], ['Access', (u) => tag(u.active ? u.role : 'off')]], 'No logins.')),
 ];
 
 /* ---------- setup: connections, files, what is missing, settings ---------- */
@@ -43,7 +42,7 @@ function connector(c) {
 function importForm() {
   const error = h('p', { class: 'error', role: 'alert' });
   const body = h('div', {});
-  const kind = h('select', { id: 'im-kind' }, Object.entries(FILES).map(([k, v]) => h('option', { value: k }, v.title)));
+  const kind = h('select', { id: 'im-kind' }, Object.entries(FILES).filter(([k]) => has(k === 'hours' ? 'worklogs' : k)).map(([k, v]) => h('option', { value: k }, v.title)));
   const file = h('input', { id: 'im-file', type: 'file', accept: '.csv,.tsv,.txt', required: true });
   const go = h('button', { type: 'submit', class: 'primary', disabled: true }, 'Import');
   let read = null;
@@ -63,7 +62,7 @@ function importForm() {
       const { items, bad } = toItems(kind.value, data, now, { order: order.value, currency: currency.value.toUpperCase() });
       importForm.items = items;
       const first = items[0];
-      result.textContent = `${count(items.length, 'row')} ready${bad.length ? `, ${bad.length} we cannot read (line ${bad.slice(0, 3).map((b) => `${b.line}: ${b.why}`).join('; line ')})` : ''}.${first ? ` First one: ${first.client?.name ?? first.vendor ?? first.account ?? ''}, ${first.date}, ${first.amount.toLocaleString('en-US')} ${first.currency}.` : ''}`;
+      result.textContent = `${count(items.length, 'row')} ready${bad.length ? `, ${bad.length} we cannot read (line ${bad.slice(0, 3).map((b) => `${b.line}: ${b.why}`).join('; line ')})` : ''}.${first ? ` First one: ${first.person ? first.person.name ?? first.person.email : first.client?.name ?? first.vendor ?? first.account ?? ''}, ${first.date}, ${first.person ? `${first.hours} hours` : `${first.amount.toLocaleString('en-US')} ${first.currency}`}.` : ''}`;
       go.disabled = !items.length;
     }
     body.replaceChildren(h('div', { class: 'fields' }, Object.entries(pickers).map(([f, el]) => field(`im-${f}`, `${f.replaceAll('_', ' ')}${FILES[kind.value].needs.includes(f) ? ' (needed)' : ''}`, el)), field('im-order', 'Dates are written', order), field('im-cur', 'Currency, when the file does not say', currency)), result);
@@ -120,5 +119,5 @@ function setupPage() {
 }
 
 // First and last in the menu, with every module's pages in between.
-export const first = { pages: () => [{ id: 'today', name: 'Today', show: () => !isMember(), draw: todayPage }] };
-export const last = { pages: () => [{ id: 'team', name: 'Team', show: () => !isMember(), draw: teamPage }, { id: 'setup', name: 'Setup', show: owner, draw: setupPage }] };
+export const first = { pages: () => [{ id: 'today', name: 'Today', show: () => staff(), draw: todayPage }] };
+export const last = { pages: () => [{ id: 'team', name: 'Team', show: () => staff(), draw: teamPage }, { id: 'setup', name: 'Setup', show: owner, draw: setupPage }] };

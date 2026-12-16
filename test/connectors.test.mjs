@@ -103,12 +103,12 @@ test('the key never leaves the server, and a failed sync carries on later', asyn
 
 test('the invented company of the demo adds up, on any day', async () => {
   for (const today of ['2026-12-16', '2027-01-02', '2027-03-31']) {
-    const modules = ['financials', 'crm', 'services', 'workload', 'reviews', 'guides'];
-    const { call, all, db } = await hub({ rows: false, env: { ...keys, FETCH: fakeAlegra({ today }) } });
+    const modules = ['financials', 'crm', 'services', 'month-end', 'workload', 'reviews', 'guides'];
+    const { call, all, db } = await hub({ rows: false, env: { ...keys, FETCH: fakeAlegra({ today, modules }) } });
     db.sql.exec(seed({ today, modules }));
     db.count.queries = 0;
     await sync(call, 'owner@demo.test');
-    assert.equal(all('SELECT count(*) AS n FROM clients')[0].n, 3, 'no client is added twice');
+    assert.equal(all('SELECT count(*) AS n FROM clients')[0].n, 4, 'no client is added twice');
     assert.equal(all("SELECT count(*) AS n FROM costs WHERE category = 'Consultants' AND person_id IS NULL")[0].n, 0);
     assert.deepEqual(all('SELECT reason FROM held').map((x) => x.reason.slice(0, 6)).filter((x) => x !== 'No EUR' && x !== 'Its in'), []);
   }

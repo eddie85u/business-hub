@@ -22,6 +22,7 @@ export function parse(text) {
 export const KINDS = {
   invoices: { title: 'Invoices to clients', fields: { number: ['number', 'invoice', 'numero', 'factura', 'no'], client: ['client', 'customer', 'cliente'], date: ['date', 'issued', 'fecha', 'fecha de emision', 'creacion'], due_date: ['due', 'due date', 'vencimiento', 'fecha de vencimiento'], amount: ['amount', 'total', 'valor', 'monto'], status: ['status', 'estado'], currency: ['currency', 'moneda'] }, needs: ['client', 'date', 'amount'] },
   costs: { title: 'Costs and expenses', fields: { vendor: ['vendor', 'supplier', 'provider', 'proveedor', 'beneficiario', 'contacto'], category: ['category', 'account', 'categoria', 'cuenta', 'concepto'], date: ['date', 'fecha', 'creacion'], due_date: ['due', 'due date', 'vencimiento'], amount: ['amount', 'total', 'valor', 'monto'], status: ['status', 'estado'], number: ['number', 'numero', 'no'], currency: ['currency', 'moneda'] }, needs: ['date', 'amount'] },
+  hours: { title: 'Hours worked', fields: { person: ['person', 'employee', 'member', 'user', 'email', 'persona', 'empleado', 'usuario', 'consultor'], client: ['client', 'project', 'customer', 'cliente', 'proyecto'], date: ['date', 'day', 'fecha', 'dia'], hours: ['hours', 'duration', 'time', 'horas', 'duracion', 'tiempo'] }, needs: ['person', 'date', 'hours'] },
   balances: { title: 'Bank balances', fields: { account: ['account', 'bank', 'cuenta', 'banco'], date: ['date', 'fecha'], amount: ['balance', 'amount', 'saldo', 'total', 'valor'], currency: ['currency', 'moneda'] }, needs: ['account', 'date', 'amount'] },
 };
 export function guess(kind, names) {
@@ -55,10 +56,17 @@ export function dateOrder(values) {
   const p = values.map((v) => v.split(/[-/.]/).map(Number)).filter((x) => x.length === 3 && x[0] <= 31);
   return !p.length ? 'dmy' : p.some((x) => x[0] > 12) ? 'dmy' : p.some((x) => x[1] > 12) ? 'mdy' : null;
 }
+// 7.5, 7,5 and 7:30 (or 7:30:00) are the same time.
+export function hours(s) {
+  const p = s.trim().split(':');
+  const n = p.length > 1 && p.every((x) => /^\d+$/.test(x)) ? Number(p[0]) + Number(p[1]) / 60 + Number(p[2] ?? 0) / 3600 : Number(s.trim().replace(',', '.'));
+  return s.trim() && Number.isFinite(n) ? n : NaN;
+}
 const isPaid = (s) => /paid|pagad|cobrad|closed|cerrad|cancelad/.test(s) && !/unpaid|no pagad|por pagar/.test(s);
 
 // Returns { items, bad }: bad holds the line numbers we could not read, with the reason.
 export function toItems(kind, { rows }, map, { order, currency }) {
+  if (kind === 'hours') return toHours(rows, map, order);
   const items = [];
   const bad = [];
   const seen = new Map();
@@ -81,4 +89,20 @@ export function toItems(kind, { rows }, map, { order, currency }) {
     else items.push({ external_id, account: get('account'), ...own });
   });
   return { items, bad };
+}
+// A tracker lists many entries a day: they are added up, one item per person, client and day.
+function toHours(rows, map, order) {
+  const bad = [];
+  const days = new Map();
+  rows.forEach((r, i) => {
+    const get = (f) => (map[f] >= 0 ? r[map[f]] ?? '' : '');
+    const when = date(get('date'), order);
+    const n = hours(get('hours'));
+    const who = get('person');
+    if (!who || !when || Number.isNaN(n)) { bad.push({ line: i + 2, why: !who ? 'no person' : !when ? 'the date' : 'the hours' }); return; }
+    const external_id = `hours:${same(who)}|${same(get('client'))}|${when}`;
+    const had = days.get(external_id);
+    if (had) had.hours += n; else days.set(external_id, { external_id, person: who.includes('@') ? { email: who } : { name: who }, client: get('client') ? { name: get('client') } : null, date: when, hours: n });
+  });
+  return { items: [...days.values()].map((x) => ({ ...x, hours: Math.round(x.hours * 100) / 100 })), bad };
 }

@@ -18,7 +18,7 @@ export default {
       ['billing_name', 'text', 'Name in the billing system, if different', { hideOwn: true }], ['notes', 'long', 'Notes', { hideOwn: true }]] },
     users: { one: 'Login', read: ['owner'], write: ['owner'], fields: [
       ['email', 'email', 'Email', needed], ['name', 'text', 'Name', needed],
-      ['role', 'pick', 'Access', pick('owner', 'lead', 'member')],
+      ['role', 'pick', 'Access', pick('owner', 'lead', 'assistant', 'member')],
       ['person_id', 'ref', 'Person (for members)', { ref: 'people' }], ['active', 'int', 'Active (1 or 0)', { required: true, max: 1 }]] },
   },
   // row is null when deleting.

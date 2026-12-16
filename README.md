@@ -28,7 +28,8 @@ Hubs are in English for now, and the CSV import reads column names in English an
 | `core/` | Login check, roles, records with history, forms, charts, settings, the sync engine, the Today page and "what you would get if you connect this" | |
 | `modules/financials` | KPI dashboard, month against month, alerts, forecast, locked plan, actuals, forecast vs actual, cash by week, margin by client, invoices | |
 | `modules/crm` | Clients, deals board with your own stages, trail of notes | |
-| `modules/services` | Who works for which client, fees, days worked, invoice drafts | |
+| `modules/services` | Who works for which client, fees and pay (fixed or by the hour), days and hours worked, invoice drafts | |
+| `modules/month-end` | Pick a month: what to invoice and what to pay, already worked out from the contracts, the start dates and the hours, with ticks and notes. An assistant can use only this page | `services` |
 | `modules/workload` | Weekly work per seat, and a warning when it grows past the agreement | `services` |
 | `modules/reviews` | 30-day, 60-day and quarterly reviews, surveys, action plan | `services` |
 | `modules/guides` | The business's own processes and AI prompts | |

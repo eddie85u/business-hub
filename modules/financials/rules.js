@@ -52,7 +52,9 @@ export function planned(item, month) {
 }
 // extra: lines other modules bring for that month (fees of seats, deals weighted by their chance).
 export function forecast(month, d, extra = []) {
-  const items = (d.plan_items ?? []).map((i) => ({ i, amount: planned(i, month) })).filter((x) => x.amount > 0).map(({ i, amount }) => ({
+  // Someone whose pay is set in their own record does not count twice.
+  const paid = new Set(extra.filter((l) => l.kind === 'direct cost' && !l.likely).map((l) => l.key));
+  const items = (d.plan_items ?? []).filter((i) => !(i.person_id && i.kind === 'direct cost' && paid.has(`person:${i.person_id}`))).map((i) => ({ i, amount: planned(i, month) })).filter((x) => x.amount > 0).map(({ i, amount }) => ({
     ...(i.kind === 'revenue' ? { ...(i.client_id ? clientLine(d, i.client_id) : { kind: 'revenue', key: `what:${plain(i.label)}`, name: i.label }) } : costLine(d, i)),
     amount, from: 'Plan', item: i.id, cash: dayOf(i.pay_month === 'month after' ? nextMonth(month) : month, i.pay_day || 28) }));
   // The share of a deal we may win is as uncertain as the deal.

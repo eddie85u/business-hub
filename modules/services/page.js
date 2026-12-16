@@ -1,9 +1,8 @@
 // Seats, the people in them, days worked and invoice drafts.
 import { addDays, daysBetween, monthEnd, nextMonth } from '../../core/dates.js';
-import { S, add, api, attempt, can, day, draw, get, h, has, label, money, monthName, openForm, owner, refresh, rows, section, slot, stat, table, tag, thisMonth, toast, today } from '../../core/kernel.js';
-import { forecastLines, renewal } from './rules.js';
+import { S, add, api, attempt, can, day, draw, get, h, has, label, money, monthName, openForm, owner, refresh, rows, section, slot, staff, stat, table, tag, thisMonth, toast, today } from '../../core/kernel.js';
+import { HOURLY, forecastLines, renewal } from './rules.js';
 
-const isConsultant = () => S.user.role === 'member';
 const liveSeats = () => rows('engagements').filter((e) => !e.end_date || e.end_date >= today);
 const n = (v) => (v === null || v === undefined ? '' : v.toLocaleString('en-US'));
 const draftMonth = () => (today.slice(8) >= '20' ? nextMonth(thisMonth) : thisMonth);
@@ -31,13 +30,13 @@ const daysTable = () => {
   const sums = new Map();
   for (const w of list) if (w.date.startsWith(thisMonth)) sums.set(w.assignment_id, (sums.get(w.assignment_id) ?? 0) + w.days);
   return [sums.size ? h('p', {}, h('b', {}, `${monthName(thisMonth)}: `), [...sums].map(([id, n]) => `${label('assignments', get('assignments', id))}: ${n} day${n === 1 ? '' : 's'}`).join('; ')) : null,
-    table('worklogs', list.slice(0, 15), [['Date', (w) => day(w.date)], ['Who and where', (w) => label('assignments', get('assignments', w.assignment_id))], ['Days', (w) => String(w.days), 'num'], ['Note', (w) => w.note]], 'No days logged yet.')];
+    table('worklogs', list.slice(0, 15), [['Date', (w) => day(w.date)], ['Who and where', (w) => label('assignments', get('assignments', w.assignment_id))], ['Days', (w) => String(w.days), 'num'], ['Hours', (w) => n(w.hours), 'num'], ['Note', (w) => w.note]], 'No days logged yet.')];
 };
 
 const seatTable = (c) => {
   const seats = rows('engagements').filter((e) => e.client_id === c.id);
   return [
-    table('engagements', seats, [['Seat', (s) => s.role], ['Person', (s) => rows('assignments').filter((a) => a.engagement_id === s.id && (!a.end_date || a.end_date >= today)).map((a) => get('people', a.person_id)?.name).join(', ') || tag('nobody', 'bad')], ['Agreement', (s) => s.agreement_no], ['Fee', (s) => money(s.fee_cents), 'num'], ['Hours', (s) => n(s.hours_week), 'num'], ['Since', (s) => day(s.start_date)], ['Renews', (s) => (s.end_date ? `ended ${day(s.end_date)}` : day(renewal(s, today).date))], ['Announce a fee change by', (s) => (s.end_date ? '' : day(renewal(s, today).notice_by))]], 'No seats yet.'),];
+    table('engagements', seats, [['Seat', (s) => s.role], ['Person', (s) => rows('assignments').filter((a) => a.engagement_id === s.id && (!a.end_date || a.end_date >= today)).map((a) => get('people', a.person_id)?.name).join(', ') || tag('nobody', 'bad')], ['Agreement', (s) => s.agreement_no], ['Fee', (s) => (s.billing === HOURLY ? `${money(s.rate_cents)} an hour` : money(s.fee_cents)), 'num'], ['Hours', (s) => n(s.hours_week), 'num'], ['Since', (s) => day(s.start_date)], ['Renews', (s) => (s.end_date ? `ended ${day(s.end_date)}` : day(renewal(s, today).date))], ['Announce a fee change by', (s) => (s.end_date ? '' : day(renewal(s, today).notice_by))]], 'No seats yet.'),];
 };
 
 const mineToday = async (id) => { await api('POST', '/api/rows/worklogs', { assignment_id: id, date: today, days: 1 }); await refresh(); toast('Today logged'); };
@@ -51,23 +50,23 @@ export default {
     engagements: (r) => `${get('clients', r.client_id)?.name ?? '?'}: ${r.role}`,
     assignments: (r) => `${get('people', r.person_id)?.name ?? '?'}, ${label('engagements', get('engagements', r.engagement_id))}`,
   },
-  pages: () => [{ id: 'mine', name: 'My work', show: isConsultant, draw: minePage }],
-  stats: () => { const seats = liveSeats(); return !isConsultant() && [stat(String(seats.length), 'seats running'), stat(money(seats.reduce((t, e) => t + e.fee_cents, 0)), 'a month in fees')]; },
+  pages: () => [{ id: 'mine', name: 'My work', show: () => S.user.role === 'member', draw: minePage }],
+  stats: () => { const seats = liveSeats(); return staff() && [stat(String(seats.length), 'seats running'), stat(money(seats.reduce((t, e) => t + e.fee_cents, 0)), 'a month in fees')]; },
   overview: () => [section('Seats and dates', null, liveSeats().length ? timeline() : h('p', { class: 'muted' }, 'Add a client and a seat to see them here.'))],
-  clientButtons: () => [add('engagements', 'Add seat', { term_months: 12, notice_days: 60 }), add('assignments', 'Assign a person')],
+  clientButtons: () => [add('engagements', 'Add seat', { billing: 'fixed', term_months: 12, notice_days: 60 }), add('assignments', 'Assign a person')],
   clientCard: seatTable,
   workPage: () => [section('Days worked', add('worklogs', 'Add a day', { date: today, days: 1 }), daysTable())],
   wonHint: () => [h('span', {}, 'Then add the seat.')],
-  afterWon: (deal, client) => [h('button', { onclick: () => openForm('engagements', { client_id: client.id, fee_cents: deal.amount_cents, start_date: deal.expected_start, term_months: 12, notice_days: 60 }, `New seat at ${client.name}`, () => { location.hash = '#clients'; }) }, 'Add the seat')],
+  afterWon: (deal, client) => [h('button', { onclick: () => openForm('engagements', { client_id: client.id, billing: 'fixed', fee_cents: deal.amount_cents, start_date: deal.expected_start, term_months: 12, notice_days: 60 }, `New seat at ${client.name}`, () => { location.hash = '#clients'; }) }, 'Add the seat')],
   personSeats: (p) => rows('assignments').filter((a) => a.person_id === p.id && (!a.end_date || a.end_date >= today)).map((a) => label('engagements', get('engagements', a.engagement_id))),
   invoiceButtons: () => { const month = h('input', { type: 'month', value: draftMonth(), 'aria-label': 'Month to prepare' }); return can('invoices') && [month, h('button', { class: 'primary', onclick: attempt(async () => { const r = await api('POST', '/api/draft-invoices', { month: month.value }); await refresh(); toast(r.made ? `${r.made} draft${r.made > 1 ? 's' : ''} ready to check` : 'Nothing left to prepare for that month'); }) }, 'Prepare drafts')]; },
   todos() {
     const out = [];
-    if (isConsultant()) return out;
+    if (!staff()) return out;
     const seats = liveSeats();
     if (can('invoices')) {
       const m = draftMonth();
-      const missing = seats.filter((s) => s.start_date <= monthEnd(m) && !rows('invoices').some((i) => i.period === m && i.status !== 'void' && (i.engagement_id === s.id || (!i.engagement_id && i.client_id === s.client_id))));
+      const missing = seats.filter((s) => s.start_date <= monthEnd(m) && s.billing !== HOURLY && !rows('invoices').some((i) => i.period === m && i.status !== 'void' && (i.engagement_id === s.id || (!i.engagement_id && i.client_id === s.client_id))));
       if (missing.length) out.push({ date: `${m}-01`, text: `Prepare ${monthName(m)} invoices`, why: `${missing.length} seat${missing.length > 1 ? 's' : ''} not invoiced yet`, go: () => { location.hash = '#invoices'; } });
     }
     for (const s of seats) { const r = renewal(s, today); const left = daysBetween(today, r.notice_by); if (left >= 0 && left <= 60) out.push({ date: r.notice_by, text: `${label('engagements', s)}: last day to announce a fee change`, why: `Renews ${day(r.date)}`, go: () => openForm('engagements', s) }); }

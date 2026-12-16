@@ -4,7 +4,7 @@ CREATE TABLE people (
   status TEXT NOT NULL DEFAULT 'active', billing_name TEXT, notes TEXT);
 CREATE TABLE users (
   id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('owner','lead','member')),
+  role TEXT NOT NULL CHECK (role IN ('owner','lead','assistant','member')),
   person_id INTEGER, active INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE clients (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL, legal_name TEXT, billing_name TEXT,

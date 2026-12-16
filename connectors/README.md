@@ -5,7 +5,7 @@ A connector reads another system and says what it found in a few common shapes. 
 | Connector | State |
 |---|---|
 | `alegra/` | Built against Alegra's public docs and tested with invented answers. Not yet run with a real account |
-| `csv/` | Built. For any system that can export a table: invoices, costs and bank balances |
+| `csv/` | Built. For any system that can export a table: invoices, costs, hours worked and bank balances |
 | QuickBooks Online, Xero, Siigo, Stripe, a bank | Not built. Write one when a business needs it, with the contract below |
 
 ## The contract
@@ -34,6 +34,7 @@ Every item has `external_id` (text, unique in that system), `date` (`YYYY-MM-DD`
 | `costs` | `vendor`, `label`, `category`, `due_date`, `status`: open, paid |
 | `payments` | `direction`: in, out; `invoice` or `cost` with the `external_id` it pays; `label`, `account` |
 | `balances` | `account` |
+| `hours` | No amount or currency. `person: { name, email }`, `client: { name }` or null, `hours`, `note`. One item per person, client and day |
 
 **Another currency:** send `currency`, and if the document carries its own rate, `local: { currency, per }` (units of the local currency for one unit of the document's). With no rate, the hub uses the month's rate an owner typed. With none of the two, the document is held and shown, never guessed.
 

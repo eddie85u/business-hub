@@ -1,9 +1,8 @@
 // Clients, the deals board and the trail. The dragging is SortableJS (MIT).
 import { addDays, daysBetween } from '../../core/dates.js';
-import { S, Sortable, add, api, ask, can, closeDialog, count, draw, get, h, has, label, money, openForm, owner, refresh, rows, short, show, slot, soon, stat, table, tag, toast, today, when, day } from '../../core/kernel.js';
+import { S, Sortable, add, api, ask, can, closeDialog, count, draw, get, h, has, label, money, openForm, owner, refresh, rows, short, show, slot, soon, staff, stat, table, tag, toast, today, when, day } from '../../core/kernel.js';
 import { forecastLines } from './rules.js';
 
-const isConsultant = () => S.user.role === 'member';
 
 /* ---------- clients ---------- */
 export const signalRow = (c) => { const list = slot('signals', c); return list.length > 0 && h('div', { class: 'signals' }, list.map(([name, text, tone, go]) => h('a', { class: `signal ${tone}`, href: `#${go}` }, h('span', {}, name), h('b', {}, text)))); };
@@ -199,8 +198,8 @@ function clientTrail(c) {
 
 export default {
   pages: () => [
-    { id: 'clients', name: 'Clients', show: () => !isConsultant(), draw: clientsPage },
-    { id: 'deals', name: 'Deals', show: () => !isConsultant(), draw: dealsPage }],
+    { id: 'clients', name: 'Clients', show: () => staff(), draw: clientsPage },
+    { id: 'deals', name: 'Deals', show: () => staff(), draw: dealsPage }],
   stats: () => has('deals') && [stat(worth(openDeals()), 'in open deals')],
   health: () => has('deals') && [health()],
   todos: () => openDeals().filter((x) => x.next_date).map((d) => ({ date: d.next_date, text: d.next_step ?? d.title, why: d.title, go: () => dealPanel(d.id) })),

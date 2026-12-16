@@ -1,10 +1,9 @@
 // Is the work of each seat growing past what was agreed?
 import { addDays, monday } from '../../core/dates.js';
 import { spark } from '../../core/charts.js';
-import { S, add, can, day, get, h, label, openForm, pct, rows, section, slot, table, tag, today } from '../../core/kernel.js';
+import { S, add, can, day, get, h, label, openForm, pct, rows, section, slot, table, tag, today, staff } from '../../core/kernel.js';
 import { METRICS as METRIC, scopeCheck } from './rules.js';
 
-const isConsultant = () => S.user.role === 'member';
 const liveSeats = () => rows('engagements').filter((e) => !e.end_date || e.end_date >= today);
 const n = (v) => (v === null || v === undefined ? '' : v.toLocaleString('en-US'));
 const loadTable = (list) => table('workloads', [...list].sort((a, b) => b.week_start.localeCompare(a.week_start)).slice(0, 40), [['Week of', (w) => day(w.week_start)], ['Seat', (w) => label('engagements', get('engagements', w.engagement_id))], ['Hours', (w) => n(w.hours), 'num'], ['Transactions', (w) => n(w.transactions), 'num'], ['Bills', (w) => n(w.bills), 'num'], ['Invoices', (w) => n(w.invoices), 'num'], ['Reconciled', (w) => n(w.accounts), 'num'], ['Properties', (w) => n(w.properties), 'num'], ['Outside the scope', (w) => w.extra]], 'No weeks logged yet. Start with one number you can count easily, such as bills entered.');
@@ -25,7 +24,7 @@ function scopeCard(s) {
 }
 
 export default {
-  pages: () => [{ id: 'work', name: 'Workload', show: () => !isConsultant(), draw: () => [
+  pages: () => [{ id: 'work', name: 'Workload', show: () => staff(), draw: () => [
     section('Is the work growing?', add('workloads', 'Add a week', { week_start: monday(today) }), liveSeats().length ? liveSeats().map(scopeCard) : h('p', { class: 'muted' }, 'Add a seat to follow its work.')),
     h('details', { class: 'fold' }, h('summary', {}, `Every week logged (${rows('workloads').length})`), loadTable(rows('workloads'))), slot('workPage')] }],
   mine: (assignments) => [section('Work each week', add('workloads', 'Add a week', { week_start: monday(today), engagement_id: assignments[0]?.engagement_id }), loadTable(rows('workloads')))],
@@ -39,7 +38,7 @@ export default {
   },
   todos() {
     const week = monday(addDays(today, -7));
-    return isConsultant() ? [] : liveSeats().filter((s) => s.start_date <= addDays(week, 4) && !rows('workloads').some((x) => x.engagement_id === s.id && x.week_start === week))
+    return !staff() ? [] : liveSeats().filter((s) => s.start_date <= addDays(week, 4) && !rows('workloads').some((x) => x.engagement_id === s.id && x.week_start === week))
       .map((s) => ({ date: addDays(week, 7), text: `Log last week's work: ${label('engagements', s)}`, why: 'This is what proves the scope later', go: () => openForm('workloads', { engagement_id: s.id, week_start: week }) }));
   },
 };

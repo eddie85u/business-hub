@@ -45,6 +45,8 @@ export const rows = (e) => S?.data[e] ?? [];
 export const get = (e, id) => rows(e).find((r) => r.id === id);
 export const can = (e) => S.meta[e]?.write;
 export const owner = () => S.user.role === 'owner';
+// Owners and leads. Members and assistants only see the pages made for them.
+export const staff = () => ['owner', 'lead'].includes(S.user.role);
 
 // What a linked record is called in lists and menus. A module can name its own (slot `labels`).
 export function label(entity, r) {

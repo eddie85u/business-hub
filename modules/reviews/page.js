@@ -1,9 +1,8 @@
 // Account reviews: the plan, both surveys, the path each review takes and its actions.
 import { addDays, daysBetween } from '../../core/dates.js';
-import { S, add, api, attempt, can, copy, day, gauges, get, h, has, label, openForm, rows, section, soon, stat, tag, today, when } from '../../core/kernel.js';
+import { S, add, api, attempt, can, copy, day, gauges, get, h, has, label, openForm, rows, section, soon, staff, stat, tag, today, when } from '../../core/kernel.js';
 import { path } from './rules.js';
 
-const isConsultant = () => S.user.role === 'member';
 const unhappy = (t) => (t.seat_score && t.seat_score <= 6) || t.workload === 'no es sostenible';
 const PATHS = { fix: ['Fix', 'bad', 'Only the problem and the plan. Nothing to sell on this call.'], steady: ['Steady', 'warn', 'Improvements first. Offer something only if it solves what they raised.'], grow: ['Grow', 'good', 'Ask for a testimonial or referral, and offer the next step.'] };
 function reviewCard(r) {
@@ -31,8 +30,8 @@ function reviewsPage() {
 export default {
   labels: { reviews: (x) => `${get('clients', x.client_id)?.name ?? '?'} ${x.kind}, ${day(x.due_date)}` },
   formNote: (entity) => entity === 'team_surveys' && ['Tus respuestas solo las leen los dueños de la empresa. No se comparten con el cliente.'],
-  pages: () => [{ id: 'reviews', name: 'Reviews', show: () => !isConsultant(), draw: reviewsPage }],
-  stats: () => { const [next] = open(); return !isConsultant() && [stat(next ? day(next.due_date) : 'None', next ? `next review: ${get('clients', next.client_id)?.name}` : 'reviews planned', next ? soon(next.due_date) : '')]; },
+  pages: () => [{ id: 'reviews', name: 'Reviews', show: () => staff(), draw: reviewsPage }],
+  stats: () => { const [next] = open(); return staff() && [stat(next ? day(next.due_date) : 'None', next ? `next review: ${get('clients', next.client_id)?.name}` : 'reviews planned', next ? soon(next.due_date) : '')]; },
   actionButton: () => add('actions', 'Add action'),
   timeline: (c, from, to) => [{ name: 'Reviews', marks: rows('reviews').filter((x) => x.client_id === c.id && x.due_date >= from && x.due_date <= to).map((x) => ({ date: x.due_date, done: x.status === 'done', text: `${x.kind}, ${day(x.due_date)}` })) }],
   mine() {
@@ -51,7 +50,7 @@ export default {
     return out;
   },
   todos() {
-    if (isConsultant()) return [];
+    if (!staff()) return [];
     const go = () => { location.hash = '#reviews'; };
     const out = rows('actions').filter((x) => x.status === 'open').map((a) => ({ date: a.due_date ?? today, text: a.title, why: [get('clients', a.client_id)?.name, a.owner].filter(Boolean).join(', '), go: () => openForm('actions', a) }));
     for (const x of open().filter((y) => daysBetween(today, y.due_date) <= 21)) {

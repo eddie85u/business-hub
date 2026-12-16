@@ -21,7 +21,7 @@ const prepare = (text, args = []) => ({ bind: (...a) => prepare(text, a), all: a
 const batch = async (list) => { sql.exec('BEGIN'); try { for (const s of list) await s.run(); sql.exec('COMMIT'); } catch (e) { sql.exec('ROLLBACK'); throw e; } };
 
 let as = store.get(`${KEY}-as`) ?? 'owner@demo.test';
-const env = { DB: { prepare, batch }, FETCH: alegra({ today }), ALEGRA_EMAIL: 'demo', ALEGRA_TOKEN: 'demo' };
+const env = { DB: { prepare, batch }, FETCH: alegra({ today, modules: options.modules }), ALEGRA_EMAIL: 'demo', ALEGRA_TOKEN: 'demo' };
 const call = async (user, path, { method = 'GET', body } = {}) => {
   const origin = 'http://localhost';
   const headers = new Headers({ 'Content-Type': 'application/json', Origin: origin, Cookie: `dev_user=${user}` });
@@ -36,7 +36,7 @@ if (isNew && options.modules.includes('financials')) {
 
 const who = document.querySelector('#as');
 who.value = as;
-who.addEventListener('change', () => { store.set(`${KEY}-as`, who.value); as = who.value; location.hash = ''; location.reload(); });
+who.addEventListener('change', () => { store.set(`${KEY}-as`, who.value); location.hash = ''; location.reload(); });
 document.querySelector('#again').addEventListener('click', () => { store.set(KEY, null); location.reload(); });
 if (as === 'stranger') {
   document.querySelector('#nav').remove();

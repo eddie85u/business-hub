@@ -10,7 +10,7 @@ const clerk = { fee_cents: 240000, start_date: '2026-11-23', term_months: 12, no
 const controller = { fee_cents: 620000, start_date: '2026-12-14', term_months: 12, notice_days: 60 };
 
 test('each module works without the ones it does not need', async () => {
-  for (const modules of [['crm'], ['financials'], ['guides'], ['crm', 'financials'], ['services'], ['services', 'reviews'], ['services', 'workload', 'crm']]) {
+  for (const modules of [['crm'], ['financials'], ['guides'], ['crm', 'financials'], ['services'], ['services', 'reviews'], ['services', 'month-end'], ['services', 'workload', 'crm']]) {
     const { call } = await hub({ modules });
     for (const who of ['owner@x.co', 'lead@x.co', 'ana@x.co']) {
       const r = await call(who, 'GET', '/api/all');
@@ -67,7 +67,7 @@ test('the scope check waits for six weeks', () => {
 
 test('seats plan their reviews; closing the 60-day one starts the quarterly rhythm', async () => {
   const { call, db } = await hub();
-  await call('lead@x.co', 'POST', '/api/rows/engagements', { client_id: 2, role: 'Clerk', fee_cents: 1, start_date: '2027-01-04', term_months: 12, notice_days: 60 });
+  await call('lead@x.co', 'POST', '/api/rows/engagements', { client_id: 2, role: 'Clerk', billing: 'fixed', fee_cents: 1, start_date: '2027-01-04', term_months: 12, notice_days: 60 });
   const plan = () => db.sql.prepare('SELECT kind, due_date FROM reviews WHERE client_id = 2 AND id > 2').all().map((r) => `${r.kind} ${r.due_date}`);
   assert.deepEqual(plan(), ['30-day 2027-02-03', '60-day 2027-03-05']);
   const done = { client_id: 2, kind: '60-day', due_date: '2027-03-05', status: 'done' };

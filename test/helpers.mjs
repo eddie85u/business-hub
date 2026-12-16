@@ -7,7 +7,7 @@ import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { build } from '../build.mjs';
 
-export const ALL = ['financials', 'crm', 'services', 'workload', 'reviews', 'guides'];
+export const ALL = ['financials', 'crm', 'services', 'month-end', 'workload', 'reviews', 'guides'];
 // Builds a hub with these modules, the way a real one is built, and loads its server and tables.
 const made = new Map();
 async function built(modules, settings) {
@@ -53,11 +53,12 @@ export const token = (email, { aud = 'hub', key = good.privateKey, exp = '5m', i
 
 const ROWS = {
   core: `INSERT INTO people (id, name, notes) VALUES (1, 'Ana', 'private note'), (2, 'Beto', NULL);
-    INSERT INTO users (email, name, role, person_id) VALUES ('owner@x.co','Owner','owner',NULL), ('lead@x.co','Lead','lead',NULL), ('ana@x.co','Ana','member',1), ('beto@x.co','Beto','member',2), ('lost@x.co','Lost','member',NULL);
+    INSERT INTO users (email, name, role, person_id) VALUES ('owner@x.co','Owner','owner',NULL), ('lead@x.co','Lead','lead',NULL), ('ana@x.co','Ana','member',1), ('beto@x.co','Beto','member',2), ('lost@x.co','Lost','member',NULL), ('sol@x.co','Sol','assistant',NULL);
     INSERT INTO users (email, name, role, active) VALUES ('gone@x.co','Gone','owner',0);
     INSERT INTO clients (id, name, notes) VALUES (1, 'Acme', 'secret note'), (2, 'Birch', NULL);`,
   services: `INSERT INTO engagements (id, client_id, role, fee_cents, start_date) VALUES (1, 1, 'Clerk', 240000, '2026-11-23'), (2, 2, 'Controller', 620000, '2026-12-14');
-    INSERT INTO assignments (id, engagement_id, person_id, start_date) VALUES (1, 1, 1, '2026-11-23'), (2, 2, 2, '2026-12-14');`,
+    INSERT INTO assignments (id, engagement_id, person_id, start_date) VALUES (1, 1, 1, '2026-11-23'), (2, 2, 2, '2026-12-14');
+    INSERT INTO pay_terms (id, person_id, amount_cents, start_date) VALUES (1, 1, 87654, '2026-11-23');`,
   reviews: `INSERT INTO reviews (id, client_id, kind, due_date) VALUES (1, 1, '30-day', '2026-12-23'), (2, 2, '30-day', '2027-01-13');
     INSERT INTO team_surveys (review_id, person_id, other) VALUES (2, 2, 'beto private');`,
   crm: "INSERT INTO deals (id, title, stage_id, position, cost_cents) VALUES (1, 'One', 1, 1, 54321), (2, 'Two', 1, 2, NULL), (3, 'Three', 2, 1, NULL);",

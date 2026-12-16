@@ -1,7 +1,7 @@
 // Financials (owners) and Invoices. Every number comes from rules.js; this file only shows it.
 import { addDays, monthRange, shiftMonth } from '../../core/dates.js';
 import { columns, line } from '../../core/charts.js';
-import { S, add, api, at, attempt, can, closeDialog, copy, count, day, draw, get, h, has, kilo, label, money, monthName, openForm, owner, pct, refresh, rows, section, short, show, slot, stat, table, tag, thisMonth, toast, today } from '../../core/kernel.js';
+import { S, add, api, at, attempt, can, closeDialog, copy, count, day, draw, get, h, has, kilo, label, money, monthName, openForm, owner, pct, refresh, rows, section, short, show, slot, staff, stat, table, tag, thisMonth, toast, today } from '../../core/kernel.js';
 import { KINDS, actual, alerts, cashflow, compare, forecast, grouped, kpis, margins, planned, summary } from './rules.js';
 
 const D = () => ({ ...S.data, settings: S.settings });
@@ -138,7 +138,7 @@ function forecastTab() {
   const noCost = openDeals().filter((x) => x.amount_cents && x.expected_start && !x.cost_cents);
   if (noCost.length) gaps.push(['deals', `No expected cost, so they look better than they are: ${noCost.map((x) => x.title).join(', ')}.`]);
   const working = new Set(rows('assignments').filter((a) => !a.end_date || a.end_date >= today).map((a) => a.person_id));
-  const unpaid = rows('people').filter((p) => working.has(p.id) && !rows('plan_items').some((i) => i.person_id === p.id && (planned(i, thisMonth) || i.start_month > thisMonth)));
+  const unpaid = rows('people').filter((p) => working.has(p.id) && !rows('pay_terms').some((t) => t.person_id === p.id && (!t.end_date || t.end_date >= today)) && !rows('plan_items').some((i) => i.person_id === p.id && (planned(i, thisMonth) || i.start_month > thisMonth)));
   if (unpaid.length) gaps.push(['', `Working, with no planned cost: ${unpaid.map((p) => p.name).join(', ')}.`]);
   // Clients we invoiced last month that the next month does not expect: a forecast without them looks worse than it is.
   const last = shiftMonth(thisMonth, -1);
@@ -156,7 +156,7 @@ function forecastTab() {
       h('section', { class: 'panel' }, h('h3', {}, 'Revenue'), h('p', { class: 'keys' }, key('rev', 'Signed'), key('likely', 'With deals, by their chance')), columns({ label: 'Forecast revenue by month, signed and with likely deals. The same numbers are in the table below.', labels: range.map(mon), series: [{ name: 'Signed', cls: 'rev', values: sure.map((s) => s.revenue) }, { name: 'With deals', cls: 'likely', values: whole.map((s) => s.revenue) }], fmt: short, axis })),
       h('section', { class: 'panel' }, h('h3', {}, 'EBITDA'), h('p', { class: 'keys' }, key('ebitda', 'With deals'), key('rev', 'Only what is signed')), line({ label: 'Forecast EBITDA by month. The same numbers are in the table below.', labels: range.map(mon), series: [{ name: 'With deals', cls: 'ebitda', values: whole.map((s) => s.ebitda) }, { name: 'Signed', cls: 'rev', values: sure.map((s) => s.ebitda) }], fmt: short, axis }))),
     statement(range.map(mon), sets),
-    section('What you add to the plan yourself', null, table('plan_items', items, [['What', (i) => i.label], ['Counts as', (i) => i.kind], ['Amount', (i) => money(i.amount_cents), 'num'], ['Every', (i) => i.every], ['From', (i) => monthName(i.start_month)], ['Until', (i) => (i.end_month ? monthName(i.end_month) : '')], ['Paid', (i) => (i.pay_day ? `day ${i.pay_day}${i.pay_month === 'month after' ? ', month after' : ''}` : '')]], 'Nothing yet. Start with each person and what they cost a month, then office, software and taxes.')),
+    section('What you add to the plan yourself', null, table('plan_items', items, [['What', (i) => i.label], ['Counts as', (i) => i.kind], ['Amount', (i) => money(i.amount_cents), 'num'], ['Every', (i) => i.every], ['From', (i) => monthName(i.start_month)], ['Until', (i) => (i.end_month ? monthName(i.end_month) : '')], ['Paid', (i) => (i.pay_day ? `day ${i.pay_day}${i.pay_month === 'month after' ? ', month after' : ''}` : '')]], 'Nothing yet. Office, software, taxes, and people whose pay is not set yet.')),
   ];
 }
 
@@ -275,14 +275,13 @@ const invoicesPage = () => [section('Invoices', [slot('invoiceButtons'), add('in
   h('p', { class: 'muted' }, 'The legal invoice is still issued in your billing system. Drafts here are only a check before that.'),
   invoiceBar(thisMonth), table('invoices', [...rows('invoices')].sort((a, b) => b.period.localeCompare(a.period) || b.id - a.id), [['Month', (i) => monthName(i.period)], ['Client', (i) => get('clients', i.client_id)?.name], has('engagements') && ['Seat', (i) => get('engagements', i.engagement_id)?.role ?? 'All'], ['Number', (i) => i.number], ['Amount', (i) => money(i.amount_cents), 'num'], ['Due', (i) => day(i.due_date)], ['Status', (i) => (isLate(i) ? tag('late', 'bad') : tag(i.status, i.status === 'paid' ? 'good' : ''))], ['From', (i) => i.source && tag(i.source)]].filter(Boolean), 'No invoices yet.'))];
 
-const isMember = () => S.user.role === 'member';
 export default {
   labels: { invoices: (i) => `${get('clients', i.client_id)?.name ?? '?'} ${i.number ?? monthName(i.period)}`, costs: (c) => `${c.label}, ${monthName(c.month)}` },
   pages: () => [
     { id: 'financials', name: 'Financials', show: owner, draw: financialsPage },
-    { id: 'invoices', name: 'Invoices', show: () => !isMember(), draw: invoicesPage }],
+    { id: 'invoices', name: 'Invoices', show: () => staff(), draw: invoicesPage }],
   stats() {
-    if (isMember()) return [];
+    if (!staff()) return [];
     const unpaid = sum(rows('invoices').filter((i) => i.status === 'sent'), (i) => i.amount_cents);
     return [stat(short(unpaid), 'sent, not paid', rows('invoices').some(isLate) ? 'bad' : '')];
   },
@@ -301,7 +300,7 @@ export default {
     const late = mine.filter(isLate);
     return [['Payment', late.length ? `${short(sum(late, (i) => i.amount_cents))} late` : mine.length ? `${short(sum(mine, (i) => i.amount_cents))} due` : 'Up to date', late.length ? 'bad' : mine.length ? '' : 'good', 'invoices']];
   },
-  todos: () => (isMember() ? [] : rows('invoices').filter(isLate).map((i) => ({ date: i.due_date, text: `${get('clients', i.client_id)?.name}: ${money(i.amount_cents)} unpaid`, why: `Invoice ${i.number ?? ''} for ${monthName(i.period)}`, go: () => openForm('invoices', i) }))),
+  todos: () => (!staff() ? [] : rows('invoices').filter(isLate).map((i) => ({ date: i.due_date, text: `${get('clients', i.client_id)?.name}: ${money(i.amount_cents)} unpaid`, why: `Invoice ${i.number ?? ''} for ${monthName(i.period)}`, go: () => openForm('invoices', i) }))),
   setup: () => owner() && [
     rows('categories').length > 0 && section('How each category counts', add('categories', 'Add category', { kind: 'expense' }), h('p', { class: 'muted' }, 'Categories from your billing system start as an expense. Change the ones that exist because of the client work to direct cost, and taxes or interest to below EBITDA.'), table('categories', rows('categories'), [['Category', (c) => c.name], ['Counts as', (c) => tag(c.kind)]], '')),
     section('Exchange rates', add('rates', 'Add rate', { month: thisMonth, currency: 'COP' }), table('rates', [...rows('rates')].sort((a, b) => b.month.localeCompare(a.month)), [['Month', (r) => monthName(r.month)], ['Currency', (r) => r.currency], [`For one ${S.currency}`, (r) => r.per_unit.toLocaleString('en-US'), 'num']], `Only needed for documents that are not in ${S.currency}.`))],
@@ -312,7 +311,7 @@ export default {
     return [
       { have: rows('invoices').length > 0, need: 'Your invoices', get: 'Revenue by month and who owes you', go: 'setup' },
       { have: rows('costs').some((c) => c.month === last), need: `The costs of ${monthName(last)}`, get: 'Gross margin, EBITDA and the changes that matter', go: 'financials/actuals' },
-      { have: rows('plan_items').some((i) => i.person_id), need: 'What each person costs a month', get: 'A forecast with margins, not only revenue', go: 'financials/forecast' },
+      { have: rows('pay_terms').length > 0 || rows('plan_items').some((i) => i.person_id), need: 'What each person costs a month', get: 'A forecast with margins, not only revenue', go: 'financials/forecast' },
       { have: rows('plan_items').some((i) => i.kind === 'expense'), need: 'Planned expenses: office, software, taxes', get: 'Next months of EBITDA', go: 'financials/forecast' },
       { have: fresh, need: 'A bank balance from the last ten days', get: 'Cash week by week, and the week it gets tight', go: 'financials/cash' },
       { have: rows('payments').length > 0, need: 'Payments in and out', get: 'What was really paid, and when', go: 'setup' },

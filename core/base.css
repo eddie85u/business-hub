@@ -158,3 +158,11 @@ dl.panel { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
   .stats { grid-template-columns: 1fr 1fr; } .stat strong { font-size: 25px; }
 }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+.month-end { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.month-end li { display: grid; grid-template-columns: 28px minmax(200px, 2fr) 130px 110px minmax(140px, 1.4fr) 180px; gap: 4px 16px; align-items: center; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; }
+.month-end .is-done { background: var(--surface); } .is-done .me-who b, .is-done .me-amount { color: var(--muted); }
+.tick { width: 22px; height: 22px; min-height: 0; padding: 0; accent-color: var(--accent); cursor: pointer; } .tick:disabled { cursor: default; }
+.me-who span, .me-who small { display: block; } .me-who span { font-size: 15px; } .me-who small { font-size: 14px; } .me-note { background: var(--warn-soft); border-radius: 6px; padding: 6px 10px; font-size: 14px; overflow-wrap: anywhere; }
+.me-amount { text-align: right; } .me-date { font-size: 14px; color: var(--muted); } .me-date.bad { color: var(--bad-ink); font-weight: 600; } .me-date.warn { color: var(--warn-ink); font-weight: 600; }
+.month-end .buttons { justify-content: flex-end; } .me-status { display: flex; flex-wrap: wrap; gap: 4px; } .me-status .tag { white-space: normal; } .me-count { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--muted); } .me-count .meter { width: 120px; }
+@media (max-width: 1000px) { .month-end li { grid-template-columns: 28px 1fr auto; } .me-date { grid-column: 2; } .me-status, .month-end .buttons { grid-column: 2 / -1; justify-content: flex-start; } }
