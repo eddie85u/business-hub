@@ -47,7 +47,7 @@ export default {
     const next = open().find((x) => x.client_id === c.id);
     const out = [['Client mood', scores.length ? `${Math.min(...scores)} out of 10` : 'No score yet', scores.length ? PATHS[path(scores)][1] : '', 'reviews'],
       ['Next review', next ? `${day(next.due_date)}, ${when(next.due_date)}` : 'None planned', !next ? 'warn' : next.due_date < today ? 'bad' : daysBetween(today, next.due_date) <= 7 ? 'warn' : 'good', 'reviews']];
-    if (has('team_surveys')) { const [last] = newest('team_surveys'); out.push(['Our person', last ? `${last.seat_score ?? '?'} out of 10, load ${last.workload ?? '?'}` : 'Not asked yet', !last ? '' : unhappy(last) ? 'bad' : last.workload === 'alta' ? 'warn' : 'good', 'reviews']); }
+    if (has('team_surveys')) { const [last] = newest('team_surveys'); out.push(['Our person', last ? `${last.seat_score ?? '?'} out of 10, load ${{ 'muy baja': 'very low', bien: 'fine', alta: 'high', 'no es sostenible': 'not sustainable' }[last.workload] ?? '?'}` : 'Not asked yet', !last ? '' : unhappy(last) ? 'bad' : last.workload === 'alta' ? 'warn' : 'good', 'reviews']); }
     return out;
   },
   todos() {

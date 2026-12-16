@@ -197,7 +197,7 @@ function compareTab() {
   return [
     h('div', { class: 'head' }, h('h2', {}, `Forecast vs actual, ${monthName(m)}`), h('div', { class: 'buttons' }, choose, pickMonth())),
     !body?.[m] && h('p', { class: 'note' }, plan ? `${plan.name} starts in ${monthName(plan.start_month)}, so this month is compared with today's forecast.` : "No locked plan yet, so this compares with today's forecast, which already knows what happened. ", !plan && h('button', { class: 'small', onclick: lockPlan }, 'Lock a plan')),
-    h('div', { class: 'stats' }, [['Revenue', 'revenue'], ['Gross margin', 'gross'], ['EBITDA', 'ebitda']].map(([name, f]) => stat(`${is[f] - was[f] >= 0 ? '+' : '-'}${short(Math.abs(is[f] - was[f]))}`, `${name}: ${short(is[f])} against ${short(was[f])} planned`, tone(is[f] >= was[f])))),
+    h('div', { class: 'stats' }, [['Revenue', 'revenue'], ['Gross margin', 'gross'], ['EBITDA', 'ebitda']].map(([name, f]) => stat(is[f] === was[f] ? 'On plan' : `${is[f] > was[f] ? '+' : '-'}${short(Math.abs(is[f] - was[f]))}`, `${name}: ${short(is[f])} against ${short(was[f])} planned`, tone(is[f] >= was[f])))),
     shown.length > 1 && h('section', { class: 'panel' }, h('h3', {}, 'EBITDA, planned and real'), h('p', { class: 'keys' }, key('ebitda', 'Real'), key('plan', 'Planned')), line({ label: 'EBITDA by month, planned and real.', labels: shown.map(mon), series: [{ name: 'Real', cls: 'ebitda', values: shown.map((x) => { const a = summary(actual(x, d)); return a.direct > 0 ? a.ebitda : null; }) }, { name: 'Planned', cls: 'plan', values: shown.map((x) => summary(body?.[x] ?? linesFor(x)).ebitda) }], fmt: short, axis, note: 'no costs entered' })),
     versus(['Planned', 'Real'], from, actual(m, d), explain(m)),
     h('p', { class: 'muted' }, 'When a difference is here to stay, change it in the forecast, then lock a new plan. The old one stays in the list.'),
@@ -240,7 +240,7 @@ function clientsTab() {
   const cost = sum(r.rows, (x) => x.cost);
   const partial = !cost || r.unassigned.length > 0;
   const top = Math.max(...r.rows.map((x) => Math.max(x.revenue, x.cost)), 1);
-  const bar = (cls, v) => h('div', { class: `hbar ${cls}` }, h('i', { style: { width: `${(v / top) * 100}%` } }), h('span', {}, money(v)));
+  const bar = (cls, v) => h('div', { class: `hbar ${cls}` }, h('i', { style: { width: `calc((100% - 110px) * ${v / top})` } }), h('span', {}, money(v)));
   const shown = months().slice(-12);
   const history = shown.map((x) => margins(x, D()));
   const names = [...new Map(history.flatMap((x) => x.rows.map((y) => [y.client_id, y.name])))];

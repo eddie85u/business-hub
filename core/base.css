@@ -12,6 +12,8 @@ nav a[aria-current] { color: var(--ink); border-color: var(--accent); font-weigh
 main { max-width: 1560px; margin: auto; padding: 24px 24px 80px; }
 section { margin-bottom: 40px; }
 h2 { font: 400 28px/1.2 var(--title); margin: 0; }
+main a:not([class]) { color: var(--accent); }
+.scroll + section, .panel + section, p + section:not(.panel) { margin-top: 40px; } .note + .pair { margin-top: 20px; }
 h3 { font-size: 18px; margin: 0 0 4px; }
 h4 { font-size: 15px; margin: 16px 0 4px; }
 p { margin: 6px 0; max-width: 75ch; }
@@ -87,7 +89,7 @@ dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; } dt {
 .signal { display: block; text-decoration: none; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-left: 5px solid var(--quiet); border-radius: 8px; padding: 8px 12px; font-size: 15px; } .signal span { display: block; font-size: 13px; color: var(--muted); } .signal:hover { text-decoration: underline; }
 .signal.good { background: var(--good-soft); border-left-color: var(--rev); } .signal.warn { background: var(--warn-soft); border-left-color: var(--amber); } .signal.bad { background: var(--bad-soft); border-left-color: var(--red); }
 .signal.good b::before { content: '✓ '; color: var(--rev); } .signal.warn b::before { content: '! '; color: var(--warn-ink); } .signal.bad b::before { content: '▲ '; color: var(--bad-ink); font-size: 12px; }
-.pair { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 24px; } .pair .panel { margin: 0; min-width: 0; }
+.pair { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 24px; } .pair .panel { margin: 0; min-width: 0; } .pair:not(:has(.chart)) { align-items: start; }
 .chart { position: relative; width: 100%; min-height: 56px; overflow: hidden; } .chart svg { display: block; } .chart text { fill: var(--muted); font: 13px var(--font); } .chart .strong { fill: var(--ink); font-weight: 600; font-size: 15px; }
 .gridline { stroke: var(--grid); } .zero { stroke: var(--axis); } .baseline { stroke: var(--line); stroke-dasharray: 4 4; } .strip { fill: transparent; } .strip:hover { fill: var(--hover); }
 .fill.rev, .dot.rev { fill: var(--rev); } .fill.cost, .dot.cost { fill: var(--cost); } .dot { stroke: var(--card); stroke-width: 2; } .stroke { fill: none; stroke-width: 2; stroke-linejoin: round; } .stroke.rev { stroke: var(--rev); } .stroke.cost { stroke: var(--cost); }
@@ -104,7 +106,7 @@ details > summary { cursor: pointer; padding: 8px 0; color: var(--accent); font-
 .tracks { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 8px; }
 .margin { margin: 16px 0; }
 .hbar { display: flex; align-items: center; gap: 10px; margin: 4px 0; }
-.hbar i { height: 18px; min-width: 2px; border-radius: 0 4px 4px 0; max-width: calc(100% - 110px); }
+.hbar i { height: 18px; min-width: 2px; border-radius: 0 4px 4px 0; }
 .hbar.rev i { background: var(--rev); } .hbar.cost i { background: var(--cost); }
 
 dialog { border: 0; border-radius: 16px; padding: 24px; width: min(720px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); background: var(--canvas); color: var(--ink); }
