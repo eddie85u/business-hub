@@ -21,7 +21,7 @@ The library behind every hub. Owner's request, 2026-12-16: a core plus modules, 
 - Every change to a record is kept in `audit`.
 - At most 50 database queries per request or sync step (Cloudflare's free plan). A test counts them.
 - Words people read are plain English, short, no jargon. Green, amber and red only mean status.
-- Migrations are numbered across the whole library (`0010` crm, `0020` financials, `0030` services, `0040` workload, `0050` reviews, `0060` guides, `0070` month-end, `0080` time, `0090` documents, `0100` hiring, `0110` reviews again). Never edit one that a live hub already ran: add the next number.
+- Migrations are numbered across the whole library (`0010` crm, `0020` financials, `0030` services, `0040` workload, `0050` reviews, `0060` guides, `0070` month-end, `0080` time, `0090` documents, `0100` hiring, `0120` reviews again; `0110` is taken by the core in a business repo). Never edit one that a live hub already ran: add the next number.
 
 ## Why it is built this way
 - **No framework and no page builder:** plain JavaScript, one small build script, two dependencies (`jose` for the login signature, SortableJS 1.15.7, MIT, for dragging). Little to update in ten hubs.
