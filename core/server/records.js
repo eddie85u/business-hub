@@ -11,9 +11,14 @@ export function registry(modules) {
     for (const [name, def] of Object.entries(m.entities ?? {})) entities[name] = { ...def };
     Object.assign(own, m.own);
   }
+  // A module can take a way of writing away from roles that had it (`narrow`), when it brings a better one.
+  for (const m of modules) for (const [name, roles] of Object.entries(m.narrow ?? {})) if (entities[name]) entities[name].write = entities[name].write.filter((r) => roles.includes(r));
   for (const def of Object.values(entities)) def.fields = def.fields.filter(([, type, , o]) => type !== 'ref' || entities[o.ref]);
   return { modules, entities, own };
 }
+
+// Hours worked in a month that nobody approved yet, from any module that knows: [{ person_id, engagement_id, hours }].
+export const hoursWaiting = async (ctx, month) => (await Promise.all(ctx.reg.modules.map((m) => m.hoursWaiting?.(ctx, month) ?? []))).flat();
 
 // The set of things one request can do, as the signed-in user.
 export function context(reg, env, user) {

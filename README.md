@@ -30,6 +30,7 @@ Hubs are in English for now, and the CSV import reads column names in English an
 | `modules/crm` | Clients, deals board with your own stages, trail of notes | |
 | `modules/services` | Who works for which client, fees and pay (fixed or by the hour), days and hours worked, invoice drafts | |
 | `modules/month-end` | Pick a month: what to invoice and what to pay, already worked out from the contracts, the start dates and the hours, with ticks and notes. An assistant can use only this page | `services` |
+| `modules/time` | A timer for each person and client, missed time reported and answered by an owner, weeks approved by someone else, agreed against approved hours by month. Approved hours become the days and hours that invoices, pay and margins use | `services` |
 | `modules/workload` | Weekly work per seat, and a warning when it grows past the agreement | `services` |
 | `modules/reviews` | 30-day, 60-day and quarterly reviews, surveys, action plan | `services` |
 | `modules/guides` | The business's own processes and AI prompts | |

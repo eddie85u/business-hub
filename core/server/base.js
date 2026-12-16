@@ -19,7 +19,7 @@ export default {
     users: { one: 'Login', read: ['owner'], write: ['owner'], fields: [
       ['email', 'email', 'Email', needed], ['name', 'text', 'Name', needed],
       ['role', 'pick', 'Access', pick('owner', 'lead', 'assistant', 'member')],
-      ['person_id', 'ref', 'Person (for members)', { ref: 'people' }], ['active', 'int', 'Active (1 or 0)', { required: true, max: 1 }]] },
+      ['person_id', 'ref', 'Person (if they work in the seats too)', { ref: 'people' }], ['active', 'int', 'Active (1 or 0)', { required: true, max: 1 }]] },
   },
   // row is null when deleting.
   async before({ db, Refused }, entity, row, before) {

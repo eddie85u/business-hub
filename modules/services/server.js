@@ -1,4 +1,5 @@
 import { needed, pick } from '../../core/server/fields.js';
+import { hoursWaiting } from '../../core/server/records.js';
 import { upsert } from '../../core/server/sync.js';
 import { same } from '../../core/names.js';
 import { addDays, monthEnd } from '../../core/dates.js';
@@ -25,7 +26,7 @@ export default {
     assignments: { one: 'Assignment', read: OWN, write: ALL, fields: [
       ['engagement_id', 'ref', 'Seat', { ref: 'engagements', required: true }],
       ['person_id', 'ref', 'Person', { ref: 'people', required: true }],
-      ['start_date', 'date', 'From', needed], ['end_date', 'date', 'To'], ['notes', 'long', 'Notes', { hideOwn: true }]] },
+      ['start_date', 'date', 'From', needed], ['end_date', 'date', 'To'], ['hours_week', 'num', 'Hours a week here (empty: the hours of the seat)'], ['notes', 'long', 'Notes', { hideOwn: true }]] },
     worklogs: { one: 'Day worked', read: OWN, write: OWN, fields: [
       ['assignment_id', 'ref', 'Who and where', { ref: 'assignments', required: true }], ['date', 'date', 'Date', needed],
       ['days', 'num', 'Days (1 or 0.5)', { required: true, min: 0.1, max: 1 }], ['hours', 'num', 'Hours (for work paid or billed by the hour)', { min: 0.01, max: 24 }], ['note', 'text', 'Note'], ['source', 'text', 'Came from', { auto: true }]] },
@@ -55,11 +56,11 @@ export default {
   },
   forecast: forecastLines,
   receive: {
-    // One item per person, client and day, from a time tracker or a file. What someone typed here is never replaced.
+    // One item per person, client and day, from a time tracker, a file, or the time module, which knows the person and the seat by id. What someone typed here is never replaced.
     async hours(ctx, source, list) {
       const all = async (q, ...a) => (await ctx.db.prepare(q).bind(...a).all()).results;
       const people = await all('SELECT id, name, billing_name, email FROM people');
-      const seats = await all('SELECT a.id, a.person_id, a.start_date, a.end_date, c.name, c.legal_name, c.billing_name FROM assignments a JOIN engagements e ON e.id = a.engagement_id JOIN clients c ON c.id = e.client_id');
+      const seats = await all('SELECT a.id, a.person_id, a.engagement_id, a.start_date, a.end_date, c.name, c.legal_name, c.billing_name FROM assignments a JOIN engagements e ON e.id = a.engagement_id JOIN clients c ON c.id = e.client_id');
       const gone = list.filter((x) => x.void || x.hours === 0).map((x) => x.external_id);
       if (gone.length) await ctx.db.prepare('DELETE FROM worklogs WHERE source = ?1 AND external_id IN (SELECT value FROM json_each(?2))').bind(source, JSON.stringify(gone)).run();
       const held = [];
@@ -70,9 +71,9 @@ export default {
       for (const x of list.filter((y) => !gone.includes(y.external_id))) {
         const hold = (reason) => held.push({ item: x, reason });
         if (!/^\d{4}-\d{2}-\d{2}$/.test(x.date ?? '') || !(x.hours > 0 && x.hours <= 24)) { hold('The date or the hours cannot be read'); continue; }
-        const who = people.filter((p) => (x.person?.email && p.email?.toLowerCase() === x.person.email.toLowerCase()) || (x.person?.name && named(p, x.person.name)));
+        const who = people.filter((p) => (x.person?.id ? p.id === x.person.id : (x.person?.email && p.email?.toLowerCase() === x.person.email.toLowerCase()) || (x.person?.name && named(p, x.person.name))));
         if (who.length !== 1) { hold(`We do not know who this is: ${x.person?.name ?? x.person?.email ?? 'no name'}`); continue; }
-        const fits = seats.filter((s) => s.person_id === who[0].id && s.start_date <= x.date && (!s.end_date || s.end_date >= x.date) && (!x.client?.name || named(s, x.client.name)));
+        const fits = seats.filter((s) => s.person_id === who[0].id && s.start_date <= x.date && (!s.end_date || s.end_date >= x.date) && (!x.engagement_id || s.engagement_id === x.engagement_id) && (!x.client?.name || named(s, x.client.name)));
         if (fits.length !== 1) { hold(`${who[0].name} has ${fits.length ? 'several seats' : 'no seat'}${x.client?.name ? ` at ${x.client.name}` : ''} on that day`); continue; }
         const key = `${fits[0].id}|${x.date}`;
         const had = taken.get(key);
@@ -93,9 +94,10 @@ export default {
       const invoices = (await ctx.read('invoices')).filter((i) => i.period === month && i.status !== 'void');
       let made = 0;
       const d = { assignments: await ctx.read('assignments'), worklogs: await ctx.read('worklogs') };
+      const waiting = await hoursWaiting(ctx, month);
       for (const s of await ctx.read('engagements')) {
-        // Hours can still grow until the month is over.
-        if (s.billing === HOURLY && monthEnd(month) >= ctx.today) continue;
+        // Hours can still grow until the month is over and every week of it is approved.
+        if (s.billing === HOURLY && (monthEnd(month) >= ctx.today || waiting.some((w) => w.engagement_id === s.id))) continue;
         const amount = seatBill(s, month, d)?.amount;
         // An invoice with no seat may already cover the whole client: leave it to a person.
         if (!amount || invoices.some((i) => i.engagement_id === s.id || (i.client_id === s.client_id && !i.engagement_id))) continue;

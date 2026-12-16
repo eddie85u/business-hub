@@ -7,7 +7,7 @@ import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { build } from '../build.mjs';
 
-export const ALL = ['financials', 'crm', 'services', 'month-end', 'workload', 'reviews', 'guides'];
+export const ALL = ['financials', 'crm', 'services', 'month-end', 'time', 'workload', 'reviews', 'guides'];
 // Builds a hub with these modules, the way a real one is built, and loads its server and tables.
 const made = new Map();
 async function built(modules, settings) {

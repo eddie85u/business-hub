@@ -7,6 +7,6 @@ const out = process.argv[2] ?? 'dist/site';
 const links = (all, starter) => [['Everything', all], ['Only money and deals', starter], ['Code on GitHub', 'https://github.com/eddie85u/business-hub']];
 rmSync(out, { recursive: true, force: true });
 // Both live on one address, so each keeps its changes under its own name in the browser.
-await buildDemo('examples/everything/hub.config.js', out, { demo: { version: 'everything-2', links: links(null, 'starter/') } });
-await buildDemo('examples/starter/hub.config.js', join(out, 'starter'), { demo: { version: 'starter-2', links: links('../', null) } });
+await buildDemo('examples/everything/hub.config.js', out, { demo: { version: 'everything-4', links: links(null, 'starter/') } });
+await buildDemo('examples/starter/hub.config.js', join(out, 'starter'), { demo: { version: 'starter-3', links: links('../', null) } });
 console.log(`Site ready in ${out}`);

@@ -22,6 +22,8 @@ A folder with up to four parts. Only `server.js` and `page.js` are required.
 | `receive` | Takes `invoices`, `costs`, `payments`, `balances` or `hours` from a connector or a file. Returns what it had to hold, with the reason |
 | `forecast(month, data)` | Lines this module adds to the forecast |
 | `settings` | `[key, type, label, { default }]` |
+| `hoursWaiting(ctx, month)` | Hours of a month that are not final yet: `[{ person_id, engagement_id, hours }]`. While a seat billed by the hour has some, its invoice draft waits and the month end list says how many. Read with `hoursWaiting` from `core/server/records.js` |
+| `narrow` | `{ worklogs: ['owner'] }`: takes the writing of another module's record away from every role not listed, when this module brings a better way. The server and the buttons follow by themselves |
 
 ## Slots (page.js)
 
@@ -37,6 +39,7 @@ Each is a function that returns a list. Nothing to say: return nothing.
 | `clientCard(client)`, `clientButtons`, `timeline(client, from, to)` | The Clients page |
 | `forecast(month)` | The same lines as the server hook |
 | `mine`, `workPage` | What a member sees about their own work |
+| `clock` | A person's own timer and week. When a module gives it, it is the first thing on My work in place of "Days worked", and the days typed by hand on Workload fold away as history |
 | `afterWon(deal, client)`, `wonHint` | What to do after a deal is won |
 | `personSeats(person)`, `invoiceButtons`, `actionButton`, `formNote(entity)`, `labels` | Small pieces inside other pages |
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hub, token, wrongKey } from './helpers.mjs';
+import { ALL, hub, token, wrongKey } from './helpers.mjs';
 
 test('nobody gets in without a valid login', async () => {
   const { call } = await hub();
@@ -54,7 +54,8 @@ test('a member sees only their own seat, with no fees or notes', async () => {
 });
 
 test('a member writes only their own days, workload and survey', async () => {
-  const { call } = await hub();
+  // Without the timer: with it, days typed by hand are the owner's (test/time.test.mjs).
+  const { call } = await hub({ modules: ALL.filter((m) => m !== 'time') });
   const day = (assignment_id, date = '2026-12-01') => ({ assignment_id, date, days: 1 });
   const status = async (...a) => (await call(...a)).status;
   assert.equal(await status('ana@x.co', 'POST', '/api/rows/worklogs', day(1)), 200);
