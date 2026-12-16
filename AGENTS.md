@@ -2,6 +2,8 @@
 
 The library behind every hub. Owner's request, 2026-12-16: a core plus modules, so one business takes only what it needs. What it is and who it fits: [README.md](README.md).
 
+**This repo is public.** Nothing about a real business goes in it: no names, numbers, emails, private links or plans, also not in commit messages. Each push to `main` tests and publishes the [demo page](https://eddie85u.github.io/business-hub/).
+
 ## Where a change goes
 - **Useful to any business of that kind:** here. Then `node copy-to.mjs <business repo>`, test there, push there. A change here never reaches a live hub by itself.
 - **Only one business wants it:** that business's repo, in its own `modules/`, `connectors/`, `theme/` or `hub.config.js`. Never an `if` with a business's name here.
@@ -24,7 +26,9 @@ The library behind every hub. Owner's request, 2026-12-16: a core plus modules, 
 - **A copy of the library in each business's repo:** Cloudflare builds it alone, and each hub moves to a new version when someone has tested it.
 
 ## Work on it
-`npm test` before every commit. `npm run demo` builds the starter with an invented company. `demo/build.mjs <config> <folder>` does the same for any hub: the real server code and an SQLite database run inside the browser. Look at it at 412, 820, 1440 and 2200 wide.
+Any person or AI tool can: this file and the READMEs say all that is needed, and `CLAUDE.md` only points here.
+
+`npm test` before every commit. `npm run site` builds the public page: every module at the root, the starter in `starter/`. When tables or the invented company change, raise the versions in `demo/site.mjs`, so browsers start clean. `demo/build.mjs <config> <folder>` does the same for any hub: the real server code and an SQLite database run inside the browser. Look at it at 412, 820, 1440 and 2200 wide.
 
 ## Not done yet
 - Alegra with a real account. To confirm there: which plan includes the API, the currency of a payment on a dollar invoice, and the name of the bank balance field.

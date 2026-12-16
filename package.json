@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test --disable-warning=ExperimentalWarning test/*.test.mjs",
-    "demo": "node demo/build.mjs examples/starter/hub.config.js dist/demo"
+    "demo": "node demo/build.mjs examples/starter/hub.config.js dist/demo",
+    "site": "node demo/site.mjs dist/site"
   },
   "dependencies": { "jose": "^6.0.0" },
   "devDependencies": { "esbuild": "^0.27.0" }
