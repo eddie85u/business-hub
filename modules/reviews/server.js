@@ -1,6 +1,6 @@
 import { needed, pick } from '../../core/server/fields.js';
 import { scopeCheck } from '../workload/rules.js';
-import { firstReviews, nextQuarterly, path } from './rules.js';
+import { STATUS, firstReviews, nextQuarterly, path } from './rules.js';
 
 const ALL = ['owner', 'lead'];
 const OWN = ['owner', 'lead', 'member'];
@@ -27,6 +27,7 @@ async function packet(ctx, _body, id) {
   }
   out.push('## Client survey', ...(surveys.length ? surveys.flatMap((s, i) => [`Client contact ${i + 1}:`, ...answers('client_surveys', s, ['review_id', 'respondent', 'date'])]) : ['Not answered yet']), '');
   if (ctx.canRead('team_surveys')) out.push('## Team survey (internal, never quote to the client)', ...(team.length ? team.flatMap((s) => answers('team_surveys', s, ['review_id', 'person_id', 'date'])) : ['Not answered yet']), '');
+  out.push('## What our team needs from the client (agreed to share, after listening first)', review.team_asks || 'Nothing prepared yet', '');
   out.push('## Actions so far', ...(actions.length ? actions.map((a) => `- [${a.status}] ${a.title} (${a.owner ?? 'no owner'}, ${a.due_date ?? 'no date'})`) : ['- none']));
   return { text: out.join('\n') };
 }
@@ -34,12 +35,13 @@ async function packet(ctx, _body, id) {
 export default {
   name: 'reviews',
   title: 'Account reviews',
-  adds: 'Planned 30-day, 60-day and quarterly reviews, client and team surveys, and an action plan.',
+  adds: 'Planned 30-day, 60-day and quarterly reviews, each with an internal meeting before the client one, client and team surveys, and an action plan.',
   entities: {
     reviews: { one: 'Review', read: OWN, write: ALL, fields: [
       ['client_id', 'ref', 'Client', { ref: 'clients', required: true }],
-      ['kind', 'pick', 'Kind', pick('30-day', '60-day', 'quarterly')], ['due_date', 'date', 'Date', needed],
-      ['status', 'pick', 'Status', pick('planned', 'surveys out', 'done')],
+      ['kind', 'pick', 'Kind', pick('30-day', '60-day', 'quarterly')], ['due_date', 'date', 'Client review', needed],
+      ['internal_date', 'date', 'Internal review (empty: 10 days before)'], ['status', 'pick', 'Done so far', pick(...STATUS)],
+      ['team_asks', 'long', 'What our team needs, to tell the client', { hideOwn: true }],
       ['outcome', 'pick', 'Outcome', { hideOwn: true, options: ['business as usual', 'scope trimmed', 'fee changed', 'fix plan'] }],
       ['summary', 'long', 'Summary', { hideOwn: true }]] },
     client_surveys: { one: 'Client survey', read: ALL, write: ALL, fields: [
@@ -54,7 +56,9 @@ export default {
       ['workload', 'pick', '¿Cómo está tu carga?', { options: ['muy baja', 'bien', 'alta', 'no es sostenible'] }],
       ['hours_week', 'num', 'Horas en una semana normal'], ['extra_tasks', 'long', 'Tareas fuera del plan inicial'],
       ['time_sinks', 'long', '¿Qué te quita más tiempo del que debería?'],
-      ['client_support', 'long', 'Accesos, instrucciones y respuestas del cliente'], ['training', 'long', 'Apoyo o entrenamiento que ayudaría'],
+      ['client_support', 'long', 'Accesos, instrucciones y respuestas del cliente'], 
+      ['for_client', 'long', '¿Qué necesitas del cliente para trabajar mejor?'],
+      ['share_ok', 'pick', '¿Podemos contárselo al cliente?', { options: ['sí', 'no, queda entre nosotros'] }], ['training', 'long', 'Apoyo o entrenamiento que ayudaría'],
       ['opportunities', 'long', '¿Qué más necesita el cliente?'], ['company_score', 'score', '¿Cómo te apoyamos como empresa?'],
       ['other', 'long', '¿Algo más?']] },
     actions: { one: 'Action', read: ALL, write: ALL, fields: [

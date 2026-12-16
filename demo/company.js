@@ -137,15 +137,15 @@ export function seed({ today, modules }) {
     out.push(ins('workloads', 'engagement_id, week_start, hours, bills, transactions, properties, extra', rows));
   }
   if (on('reviews')) {
-    out.push(ins('reviews', 'id, client_id, kind, due_date, status, outcome', [
-      [1, 1, '30-day', `${m(-5)}-01`, 'done', 'business as usual'], [2, 1, '60-day', `${m(-4)}-01`, 'done', 'business as usual'], [3, 1, 'quarterly', d(2), 'surveys out', null],
-      [4, 2, '30-day', `${m(-3)}-02`, 'done', 'business as usual'], [5, 2, '60-day', `${m(-2)}-02`, 'done', 'fix plan'], [6, 2, 'quarterly', d(19), 'planned', null], [7, 3, '30-day', d(21), 'planned', null], [8, 3, '60-day', d(51), 'planned', null], ...(on('services') ? [[9, 4, '30-day', d(9), 'planned', null]] : [])]));
+    out.push(ins('reviews', 'id, client_id, kind, due_date, status, outcome, team_asks', [
+      [1, 1, '30-day', `${m(-5)}-01`, 'done', 'business as usual', null], [2, 1, '60-day', `${m(-4)}-01`, 'done', 'business as usual', null], [3, 1, 'quarterly', d(2), 'client asked', null, 'One person to ask about late vendor bills, and an answer within two days.'],
+      [4, 2, '30-day', `${m(-3)}-02`, 'done', 'business as usual', null], [5, 2, '60-day', `${m(-2)}-02`, 'done', 'fix plan', null], [6, 2, 'quarterly', d(19), 'team asked', null, null], [7, 3, '30-day', d(21), 'planned', null, null], [8, 3, '60-day', d(51), 'planned', null, null], ...(on('services') ? [[9, 4, '30-day', d(9), 'internal done', null, null]] : [])]));
     out.push(ins('client_surveys', 'review_id, respondent, date, overall, person_score, company_score, keep, change, scope_changes, wish', [
       [2, 'Pat Doe', dayOf(m(-5), 28), 8, 8, 8, 'Clear emails', 'Earlier weekly report', null, null], [3, 'Pat Doe', d(-2), 9, 10, 9, 'Quick replies', null, 'Two more properties since October', 'Vendor calls'], [5, 'Robin Roe', dayOf(m(-3), 30), 6, 7, 6, 'Good detail', 'Owner statements came late twice', null, null]]));
-    out.push(ins('team_surveys', 'review_id, person_id, date, seat_score, workload, hours_week, extra_tasks, company_score', [[3, 1, d(-5), 8, 'alta', 45, 'Reporte semanal nuevo', 9], [5, 3, dayOf(m(-3), 28), 6, 'alta', 44, null, 7]]));
+    out.push(ins('team_surveys', 'review_id, person_id, date, seat_score, workload, hours_week, extra_tasks, company_score, for_client, share_ok', [[3, 1, d(-12), 8, 'alta', 45, 'Reporte semanal nuevo', 9, 'Una sola persona para preguntar por las facturas atrasadas', 'sí'], [5, 3, dayOf(m(-3), 28), 6, 'alta', 44, null, 7, null, null], [6, 3, d(-1), 7, 'alta', 43, null, 8, 'Que las facturas lleguen antes del día 25', 'sí']]));
     out.push(ins('actions', 'client_id, review_id, title, owner, due_date, status', [[1, 3, 'Agree a list of included reports', 'Leo', d(6), 'open'], [2, 5, 'Owner statements out by day 5', 'Carla', d(-11), 'done'], [2, 5, 'Check in with Robin before the review', 'Leo', d(7), 'open']]));
   }
-  if (on('guides')) out.push(ins('guides', 'title, body', [['How we run a review', 'One call, twenty minutes.\n\n## Before\n- Send both surveys ten days ahead\n- Read the workload of the seat\n\n## On the call\n1. What works\n2. What to change\n3. What comes next']]));
+  if (on('guides')) out.push(ins('guides', 'title, body', [['How we run a review', 'One call, twenty minutes.\n\n## Before\n- Send the team survey, then meet our own person ten days ahead\n- Send the client survey after that\n- Read the workload of the seat\n\n## On the call\n1. Listen: what works, what to change\n2. Tell them what our team needs\n3. What comes next']]));
   if (on('financials')) {
     out.push(ins('rates', 'month, currency, per_unit', Array.from({ length: 8 }, (_, i) => [m(i - 6), 'COP', RATE])));
     out.push(ins('categories', 'name, kind', [['Consultants', 'direct cost'], ['Office rent', 'expense'], ['Software', 'expense'], ['Accountant', 'expense'], ['Taxes', 'below EBITDA']]));

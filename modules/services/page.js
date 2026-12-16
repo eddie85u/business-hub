@@ -21,7 +21,7 @@ function timeline() {
     h('div', { class: 'tl-row' }, h('span', { class: 'tl-name' }), h('div', { class: 'tl-track months' }, months.map((m) => h('span', { style: { left: at(`${m}-01`) } }, monthName(m).slice(0, 3))))),
     clients.flatMap((c) => [
       ...liveSeats().filter((s) => s.client_id === c.id).map((s) => { const start = s.start_date < from ? from : s.start_date; return row(label('engagements', s), h('span', { class: 'bar', style: { left: at(start), right: '0' } }, `since ${day(s.start_date)}`)); }),
-      ...slot('timeline', c, from, to).map((t) => row(t.name, t.marks.map((m) => h('span', { class: `mark ${m.done ? 'done' : ''}`, style: { left: at(m.date) } }, h('i'), m.text)))),
+      ...slot('timeline', c, from, to).map((t) => row(t.name, t.marks.map((m) => h('span', { class: `mark ${m.done ? 'done' : ''} ${m.soft ? 'soft' : ''}`, style: { left: at(m.date) } }, h('i'), m.text)))),
     ])));
 }
 

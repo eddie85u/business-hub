@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ALL, hub } from './helpers.mjs';
 import { addMonths, dayOf, shiftMonth, split } from '../core/dates.js';
 import { feeForMonth, renewal } from '../modules/services/rules.js';
-import { firstReviews, nextQuarterly, path } from '../modules/reviews/rules.js';
+import { firstReviews, internalOn, nextQuarterly, path, steps } from '../modules/reviews/rules.js';
 import { scopeCheck } from '../modules/workload/rules.js';
 
 const clerk = { fee_cents: 240000, start_date: '2026-11-23', term_months: 12, notice_days: 60 };
@@ -82,4 +82,22 @@ test('drafting invoices twice makes one set', async () => {
   assert.deepEqual((await call('lead@x.co', 'POST', '/api/draft-invoices', { month: '2026-12' })).data, { made: 0 });
   assert.deepEqual(db.sql.prepare('SELECT amount_cents, due_date FROM invoices').all().map((r) => [r.amount_cents, r.due_date]), [[240000, '2026-12-06'], [360000, '2026-12-19']]);
   assert.equal((await call('lead@x.co', 'POST', '/api/draft-invoices', { month: '2026-13' })).status, 400);
+});
+
+test('a review has our own meeting first, and it moves with the client date', () => {
+  const r = { due_date: '2027-01-06', status: 'team asked' };
+  assert.equal(internalOn(r), '2026-12-28', 'ten days before is a Sunday, so Monday');
+  assert.equal(internalOn({ ...r, internal_date: '2026-12-22' }), '2026-12-22');
+  assert.deepEqual(steps(r).map((s) => `${s.name} ${s.date}${s.done ? ' done' : s.now ? ' now' : ''}`), ['Team survey 2026-12-21 done', 'Internal review 2026-12-28 now', 'Client survey 2026-12-30', 'Client review 2027-01-06']);
+  assert.deepEqual(steps({ ...r, internal_date: '2027-01-04' })[2].date, '2027-01-04', 'the client is never asked before our own meeting');
+});
+
+test('what the team says reaches a lead only through the text an owner prepared', async () => {
+  const { call } = await hub();
+  assert.equal((await call('ana@x.co', 'POST', '/api/rows/team_surveys', { review_id: 1, person_id: 1, for_client: 'ana asks', share_ok: 'no, queda entre nosotros' })).status, 200);
+  for (const path of ['/api/all', '/api/review/1']) assert.ok(!(await call('lead@x.co', 'GET', path)).text.includes('ana asks'), path);
+  const review = { client_id: 1, kind: '30-day', due_date: '2026-12-23', status: 'internal done', team_asks: 'answers within two days' };
+  assert.equal((await call('owner@x.co', 'PUT', '/api/rows/reviews/1', review)).status, 200);
+  assert.ok((await call('lead@x.co', 'GET', '/api/review/1')).text.includes('answers within two days'));
+  assert.ok(!(await call('ana@x.co', 'GET', '/api/all')).text.includes('answers within two days'), 'a member does not see it');
 });
