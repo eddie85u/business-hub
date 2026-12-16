@@ -1,6 +1,6 @@
 // Seats, the people in them, days worked and invoice drafts.
 import { addDays, daysBetween, monthEnd, nextMonth } from '../../core/dates.js';
-import { S, add, api, attempt, can, day, draw, get, h, has, label, money, monthName, openForm, owner, refresh, rows, section, slot, staff, stat, table, tag, thisMonth, toast, today } from '../../core/kernel.js';
+import { S, add, api, attempt, can, day, draw, get, h, has, label, modules, money, monthName, openForm, owner, refresh, rows, section, slot, staff, stat, table, tag, thisMonth, toast, today } from '../../core/kernel.js';
 import { HOURLY, forecastLines, renewal } from './rules.js';
 
 const liveSeats = () => rows('engagements').filter((e) => !e.end_date || e.end_date >= today);
@@ -29,8 +29,8 @@ const daysTable = () => {
   const list = [...rows('worklogs')].sort((a, b) => b.date.localeCompare(a.date));
   const sums = new Map();
   for (const w of list) if (w.date.startsWith(thisMonth)) sums.set(w.assignment_id, (sums.get(w.assignment_id) ?? 0) + w.days);
-  return [sums.size ? h('p', {}, h('b', {}, `${monthName(thisMonth)}: `), [...sums].map(([id, n]) => `${label('assignments', get('assignments', id))}: ${n} day${n === 1 ? '' : 's'}`).join('; ')) : null,
-    table('worklogs', list.slice(0, 15), [['Date', (w) => day(w.date)], ['Who and where', (w) => label('assignments', get('assignments', w.assignment_id))], ['Days', (w) => String(w.days), 'num'], ['Hours', (w) => n(w.hours), 'num'], ['Note', (w) => w.note]], 'No days logged yet.')];
+  return [sums.size ? h('p', {}, h('b', {}, `${monthName(thisMonth)}: `), [...sums].map(([id, n]) => `${label('assignments', get('assignments', id))}: ${Math.round(n * 100) / 100} day${n === 1 ? '' : 's'}`).join('; ')) : null,
+    table('worklogs', list.slice(0, 15), [['Date', (w) => day(w.date)], ['Who and where', (w) => label('assignments', get('assignments', w.assignment_id))], ['Days', (w) => String(w.days), 'num'], ['Hours', (w) => n(w.hours), 'num'], ['Note', (w) => w.note], rows('worklogs').some((w) => w.source) && ['From', (w) => w.source && tag(w.source)]].filter(Boolean), 'No days logged yet.')];
 };
 
 const seatTable = (c) => {
@@ -42,7 +42,9 @@ const seatTable = (c) => {
 const mineToday = async (id) => { await api('POST', '/api/rows/worklogs', { assignment_id: id, date: today, days: 1 }); await refresh(); toast('Today logged'); };
 function minePage() {
   const mine = rows('assignments');
-  return [section('Days worked', [mine.length === 1 && h('button', { class: 'primary', onclick: attempt(() => mineToday(mine[0].id)) }, 'Log today'), add('worklogs', 'Add a day', { date: today, days: 1, assignment_id: mine[0]?.id })], daysTable()), slot('mine', mine)];
+  // A module with a timer (slot `clock`) takes the place of the days typed by hand.
+  const clock = slot('clock');
+  return [clock.length ? clock : section('Days worked', [mine.length === 1 && h('button', { class: 'primary', onclick: attempt(() => mineToday(mine[0].id)) }, 'Log today'), add('worklogs', 'Add a day', { date: today, days: 1, assignment_id: mine[0]?.id })], daysTable()), slot('mine', mine)];
 }
 
 export default {
@@ -55,7 +57,9 @@ export default {
   overview: () => [section('Seats and dates', null, liveSeats().length ? timeline() : h('p', { class: 'muted' }, 'Add a client and a seat to see them here.'))],
   clientButtons: () => [add('engagements', 'Add seat', { billing: 'fixed', term_months: 12, notice_days: 60 }), add('assignments', 'Assign a person')],
   clientCard: seatTable,
-  workPage: () => [section('Days worked', add('worklogs', 'Add a day', { date: today, days: 1 }), daysTable())],
+  // With a timer the days come from approved weeks, so this list folds away: it is history, and the place to type a day for someone with no timer.
+  workPage: () => (modules.some((m) => m.clock) ? [h('details', { class: 'fold' }, h('summary', {}, `Days worked (${rows('worklogs').length})`), h('div', { class: 'head' }, h('p', { class: 'muted' }, 'Days come from the weeks approved in Time. Type one only for someone who does not use the timer.'), add('worklogs', 'Add a day', { date: today, days: 1 })), daysTable())]
+    : [section('Days worked', add('worklogs', 'Add a day', { date: today, days: 1 }), daysTable())]),
   wonHint: () => [h('span', {}, 'Then add the seat.')],
   afterWon: (deal, client) => [h('button', { onclick: () => openForm('engagements', { client_id: client.id, billing: 'fixed', fee_cents: deal.amount_cents, start_date: deal.expected_start, term_months: 12, notice_days: 60 }, `New seat at ${client.name}`, () => { location.hash = '#clients'; }) }, 'Add the seat')],
   afterHired: (c, p) => [owner() && h('button', { onclick: () => openForm('pay_terms', { person_id: p.id, basis: 'fixed', amount_cents: c.pay_cents, start_date: c.expected_start }, `Pay of ${p.name}`) }, 'Add their pay'), h('button', { onclick: () => openForm('assignments', { person_id: p.id, start_date: c.expected_start }, `First seat of ${p.name}`) }, 'Put them in a seat')],

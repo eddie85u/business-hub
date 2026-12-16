@@ -107,8 +107,9 @@ export function compare(before, after, limits = { pct: 10, amount: 0 }) {
 }
 
 /* ---------- margins by client ----------
-   A person's direct cost follows the days they logged at each client. No days logged: it goes to
+   A person's direct cost follows the hours they logged at each client (a day with no hours counts as eight). No days logged: it goes to
    their only client that month; with several clients it stays unassigned, never guessed. */
+const OWN = 'own';
 export function margins(month, d) {
   const { engagements = [], assignments = [], worklogs = [], costs = [] } = d;
   const seatClient = new Map(engagements.map((e) => [e.id, e.client_id]));
@@ -116,14 +117,18 @@ export function margins(month, d) {
   const at = (id) => { if (!per.has(id)) per.set(id, { client_id: id, name: nameOf(d.clients, id), revenue: 0, cost: 0 }); return per.get(id); };
   for (const i of d.invoices ?? []) if (i.period === month && issued(i)) at(i.client_id).revenue += i.amount_cents;
   const unassigned = [];
+  const internal = [];
   for (const c of costs.filter((x) => x.month === month && x.kind === 'direct cost')) {
     const mine = assignments.filter((a) => c.person_id && a.person_id === c.person_id);
     const days = new Map(c.client_id ? [[c.client_id, 1]] : []);
     if (!days.size) {
       for (const w of worklogs) {
         const a = w.date.startsWith(month) && mine.find((x) => x.id === w.assignment_id);
-        if (a) { const id = seatClient.get(a.engagement_id); days.set(id, (days.get(id) ?? 0) + w.days); }
+        if (a) { const id = seatClient.get(a.engagement_id); days.set(id, (days.get(id) ?? 0) + (w.hours ?? w.days * 8)); }
       }
+      // Approved time for the company itself: no client pays for it.
+      const own = total((d.internal_days ?? []).filter((x) => x.person_id === c.person_id && x.date.startsWith(month)), (x) => x.hours);
+      if (own > 0) days.set(OWN, own);
     }
     if (!days.size) {
       const active = new Set(mine.filter((a) => a.start_date <= monthEnd(month) && (!a.end_date || a.end_date >= monthStart(month))).map((a) => seatClient.get(a.engagement_id)));
@@ -131,10 +136,10 @@ export function margins(month, d) {
     }
     if (!days.size) { unassigned.push({ label: c.label, amount: c.amount_cents }); continue; }
     const ids = [...days.keys()];
-    split(c.amount_cents, ids.map((i) => days.get(i))).forEach((cents, i) => { at(ids[i]).cost += cents; });
+    split(c.amount_cents, ids.map((i) => days.get(i))).forEach((cents, i) => { if (ids[i] === OWN) internal.push({ label: c.label, amount: cents }); else at(ids[i]).cost += cents; });
   }
   const rows = [...per.values()].map((r) => ({ ...r, gross: r.revenue - r.cost, pct: r.revenue ? (r.revenue - r.cost) / r.revenue : null })).sort((a, b) => b.revenue - a.revenue);
-  return { month, rows, unassigned };
+  return { month, rows, unassigned, internal };
 }
 
 /* ---------- cash by week ----------

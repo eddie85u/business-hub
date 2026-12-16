@@ -14,6 +14,53 @@ const noraDays = (month, today) => Array.from({ length: 31 }, (_, i) => `${month
   .map((x) => [x, [2, 2.5, 3, 2.5][Number(x.slice(8)) % 4]]);
 const noraHours = (month, today) => noraDays(month, today).reduce((t, [, n]) => t + n, 0);
 
+/* Six approved weeks, last week waiting in every possible way, this week so far, and two reports of missed time: one waiting, one answered. Each day: [seat or null for internal work, hours, note]. */
+function clock({ today, from, team }) {
+  const now = monday(today);
+  const last = addDays(now, -7);
+  const DAYS = {
+    1: (w, i) => [[1, 4.5, 'Bills'], [1, [3.5, 4, 3.75, 4.25, 3][i], i === 2 ? 'Vendor calls' : 'Bank coding']],
+    2: () => [[3, 3.5, 'Month-end close'], [3, 2.5, 'Cash flow report']],
+    3: (w, i) => [[2, 4, 'Reconciliations'], [2, i === 4 ? 3.5 : 4.25, 'Owner statements']],
+    4: (w, i) => [[[1, 2, 3, 1, 2][i], 2.5, 'Review of the week'], [null, 2, 'Team and hiring'], [[2, 3, 1, 3, 1][i], 1.5, 'Call with the client']],
+    5: (w, i, date) => noraDays(date.slice(0, 7), today).filter(([x]) => x === date).map(([, n]) => [4, n, 'Bank coding']),
+    6: (w, i) => (w === last ? [[5, 5, 'Bills'], [5, [5.5, 4.5, 4, 5, 4.75][i], 'Vendor emails']] : [[5, 4, 'Bills'], [5, 4, 'Vendor emails']]),
+  };
+  const entries = [];
+  const weeks = [];
+  const days = [];
+  for (let w = from; w <= now; w = addDays(w, 7)) {
+    for (const [person, plan] of Object.entries(DAYS)) {
+      const id = Number(person);
+      let total = 0;
+      for (let i = 0; i < 5; i += 1) {
+        const date = addDays(w, i);
+        let at = Date.parse(`${date}T13:00:00Z`) + ((id * 7 + i * 5) % 20) * 60000;
+        for (const [seat, hours, note] of date < today ? plan(w, i, date) : []) {
+          const seated = team.find((a) => a[1] === seat && a[2] === id);
+          if (seat && seated[3] > date) continue;
+          const end = at + hours * 3600000;
+          entries.push([id, seat, date, new Date(at).toISOString(), new Date(end).toISOString(), note, id === 6 && w === last && i < 3 ? 'typed' : 'timer']);
+          at = end + 45 * 60000;
+          total += hours;
+          if (seat && w < last) days.push([seated[0], date, hours, note, `${id}|${seat}|${date}`]);
+        }
+      }
+      const by = id === 4 ? 'Olivia' : 'Leo';
+      if (!total) continue;
+      if (w < last) weeks.push([id, w, 'approved', total, null, `${addDays(w, 4)}T22:00:00.000Z`, by, `${addDays(w, 8)}T15:00:00.000Z`, null]);
+      // Carla has not sent last week, and Nora's came back with a question.
+      else if (w === last && id !== 3) weeks.push([id, w, id === 5 ? 'returned' : 'sent', total, id === 1 ? 'Pat asked for vendor calls again.' : null, `${addDays(w, 4)}T22:00:00.000Z`, id === 5 ? by : null, id === 5 ? `${now}T15:00:00.000Z` : null, id === 5 ? 'Which report was Thursday for? Gia will ask.' : null]);
+    }
+  }
+  const logs = new Map();
+  for (const [seat, date, hours, note, key] of days) { const had = logs.get(key); if (had) { had[3] += hours; had[2] = Math.min(1, Math.round(had[3] * 12.5) / 100); had[4] += `; ${note}`; } else logs.set(key, [seat, date, Math.max(0.1, Math.min(1, Math.round(hours * 12.5) / 100)), hours, note, 'timer', key]); }
+  const missed = (person, seat, date, from, to, reason, more = ['waiting', null, null, null]) => [person, seat, date, `${date}T${from}:00.000Z`, `${date}T${to}:00.000Z`, reason, `${date}T23:58:00.000Z`, ...more];
+  const reports = [missed(1, 1, addDays(today, -1), '22:40', '23:25', 'Pat called after I had stopped the timer.'),
+    missed(6, 5, addDays(last, 3), '23:20', '23:50', 'Vendor call after hours.', ['declined', 'Olivia', `${addDays(last, 4)}T15:00:00.000Z`, 'That call is inside your afternoon stretch already.'])];
+  return [ins('time_reports', 'person_id, engagement_id, date, start_at, end_at, reason, sent_at, state, by_name, at, comment', reports), ins('time_entries', 'person_id, engagement_id, date, start_at, end_at, note, source', entries), ins('time_weeks', 'person_id, week_start, state, hours, note, sent_at, by_name, at, comment', weeks), ins('worklogs', 'assignment_id, date, days, hours, note, source, external_id', [...logs.values()])];
+}
+
 /* ---------- what the hub knows on its own ---------- */
 export function seed({ today, modules }) {
   const now = monthOf(today);
@@ -68,11 +115,15 @@ export function seed({ today, modules }) {
     out.push(ins('pay_terms', 'person_id, basis, amount_cents, hours_month, start_date, pay_day, pay_month', [
       [1, 'fixed', PAY['Ana Demo'] * 100, null, start[1], 28, 'same month'], [4, 'fixed', PAY['Leo Demo'] * 100, null, start[1], 28, 'same month'], [3, 'fixed', PAY['Carla Demo'] * 100, null, `${m(-4)}-01`, 28, 'same month'],
       [2, 'fixed', PAY['Beto Demo'] * 100, null, start[3], 28, 'same month'], [5, 'by the hour', NORA_PAY * 100, 53, start[4], 5, 'month after'], [6, 'fixed', PAY['Iris Demo'] * 100, null, start[5], 28, 'same month']]));
-    out.push(ins('assignments', 'id, engagement_id, person_id, start_date', [[1, 1, 1, start[1]], [2, 2, 3, start[2]], [3, 3, 2, start[3]], [4, 1, 4, start[1]], [5, 2, 4, start[2]], [6, 3, 4, start[3]], [7, 4, 5, start[4]], [8, 5, 6, start[5]]]));
+    const team = [[1, 1, 1, start[1], 40], [2, 2, 3, start[2], 40], [3, 3, 2, start[3], 30], [4, 1, 4, start[1], 8], [5, 2, 4, start[2], 7], [6, 3, 4, start[3], 6], [7, 4, 5, start[4], null], [8, 5, 6, start[5], null]];
+    out.push(ins('assignments', 'id, engagement_id, person_id, start_date, hours_week', team));
+    // With the timer, the last six weeks come from it and the months before keep the days typed by hand.
+    const timer = on('time') ? addDays(monday(today), -42) : today;
+    if (on('time')) out.push(...clock({ today, from: timer, team }));
     const logs = [[1, d(-1)], [1, d(-2)], [1, d(-5)], [2, d(-1)], [3, d(-1)]];
     for (let i = -6; i < 0; i += 1) { logs.push([4, `${m(i)}-02`], [4, `${m(i)}-04`]); if (i >= -4) logs.push([5, `${m(i)}-05`], [5, `${m(i)}-09`], [5, `${m(i)}-10`]); }
-    out.push(ins('worklogs', 'assignment_id, date, days', logs.map((x) => [...x, 1])));
-    out.push(ins('worklogs', 'assignment_id, date, days, hours', [-3, -2, -1, 0].flatMap((i) => noraDays(m(i), today).map(([date, n]) => [7, date, 0.5, n]))));
+    out.push(ins('worklogs', 'assignment_id, date, days', logs.filter((x) => !on('time') || x[1] < timer).map((x) => [...x, 1])));
+    out.push(ins('worklogs', 'assignment_id, date, days, hours', [-3, -2, -1, 0].flatMap((i) => noraDays(m(i), today).filter(([date]) => date < timer).map(([date, n]) => [7, date, 0.5, n]))));
   }
   if (on('workload')) {
     const extra = { 5: 'Weekly occupancy report', 9: 'Setting up two new properties', 12: 'Vendor calls' };

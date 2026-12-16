@@ -175,3 +175,49 @@ dl.panel { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .signs { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 32px; break-inside: avoid; } .signs > div { overflow-wrap: anywhere; } .sign-line { height: 44px; border-bottom: 1px solid var(--ink); } .signs p { margin: 16px 0 0; }
 @media (max-width: 1000px) { .doc { grid-template-columns: minmax(0, 1fr); } }
 @media print { @page { size: letter; margin: 18mm 16mm; } header, .demo, .no-print, #toast, dialog { display: none !important; } body { background: #fff; } main { padding: 0; max-width: none; } .doc { display: block; } .paper { border: 0; box-shadow: none; padding: 0; margin: 0; max-width: none; font-size: 9.5pt; line-height: 1.4; } .paper p { margin: 4px 0; } .paper h3, .paper h4 { margin: 12px 0 2px; font-size: 10.5pt; } .signs { margin-top: 18px; } .sign-line { height: 30px; } .paper h3, .paper h4 { break-after: avoid; } .paper tr, .paper li { break-inside: avoid; } .paper td { padding: 5px 10px; } .paper .scroll { overflow: visible; } }
+/* time: the timer, a week, approvals, the hours of a month */
+.clock-cols { display: grid; grid-template-columns: minmax(320px, 440px) 1fr; gap: 40px; align-items: start; } .clock-cols > section { min-width: 0; margin: 0; }
+.clock-now { display: grid; grid-template-columns: 1fr auto; gap: 14px 16px; align-items: center; border-left: 6px solid var(--quiet); box-shadow: var(--lift); }
+.clock-now.on { border-left-color: var(--rev); background: var(--good-soft); } .clock-now.late { border-left-color: var(--amber); background: var(--warn-soft); }
+.clock-now > .stop, .clock-now > .field, .clock-now > .seats, .clock-now > form { grid-column: 1 / -1; } .clock-now form { display: grid; gap: 12px; }
+.clock-what { min-width: 0; } .clock-what b, .clock-what small { display: block; } .clock-what b { font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; }
+.clock-count { font: 400 44px/1 var(--title); } .clock-now:not(.on) .clock-count { color: var(--muted); }
+.stop { min-height: 56px; font-size: 18px; font-weight: 600; }
+.seats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 8px; } .seat { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; align-items: center; text-align: left; min-height: 56px; }
+.seat small { grid-column: 1; } .seat span { grid-area: 1 / 2 / 3 / 3; font-size: 14px; color: var(--muted); } .seat[aria-pressed=true] small, .seat[aria-pressed=true] span { color: inherit; }
+.remind { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-bottom: 24px; } .returned { margin-bottom: 12px; } .returned p { margin: 2px 0; font-size: 17px; }
+.week-grid thead th { white-space: normal; vertical-align: bottom; } .week-grid th small { display: block; font-weight: 400; } .week-grid tbody th { color: var(--ink); } .week-grid .is-today th { font-weight: 700; }
+.week-grid tfoot tr:first-child > * { border-top: 2px solid var(--border); } .week-grid tfoot td { color: var(--muted); } .week-grid tfoot b { color: var(--ink); }
+.week-grid .meter { display: block; width: min(100%, 96px); margin: 4px 0 0 auto; } .meter.over i { background: var(--amber); }
+.stretches, .stretches ul, .weeks, .month-hours ul { list-style: none; margin: 0; padding: 0; }
+.stretches h4 span { font-weight: 400; margin-left: 8px; }
+.stretches ul li { display: grid; grid-template-columns: 170px 48px 64px 1fr; gap: 2px 12px; align-items: center; min-height: 44px; padding: 4px 0; border-top: 1px solid var(--surface); font-size: 15px; }
+.st-what { min-width: 0; overflow-wrap: anywhere; } .st-what span { color: var(--muted); margin: 0 8px; } .st-dur { text-align: right; }
+.st-what small { display: block; color: var(--muted); }
+.reports { list-style: none; margin: 0 0 8px; padding: 0; } .reports li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--surface); font-size: 15px; } .reports li > span { grid-column: 1; justify-self: start; } .reports button { grid-area: 1 / 2 / 3 / 3; }
+.send { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: end; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); } .send small { grid-column: 1 / -1; }
+.weeks { display: grid; gap: 8px; }
+.weeks > li { display: grid; grid-template-columns: minmax(170px, 1fr) 150px 120px minmax(200px, 2fr) 330px; gap: 8px 24px; align-items: center; background: var(--card); border: 1px solid var(--border); border-left: 5px solid var(--quiet); border-radius: 10px; padding: 12px 16px; }
+.answers > li { grid-template-columns: minmax(170px, 1fr) minmax(200px, 1.4fr) minmax(200px, 2fr) 330px; } .answers small { display: block; font-size: 14px; }
+.weeks > .look { border-left-color: var(--amber); } .weeks > .fine { border-left-color: var(--rev); } .weeks > .own { background: var(--surface); }
+.wk-who b, .wk-who small, .wk-total small { display: block; } .wk-who small, .wk-total small { font-size: 14px; } .wk-total b { font-size: 18px; } .weeks .buttons { justify-content: flex-end; }
+.wk-detail { grid-column: 1 / -1; border-top: 1px solid var(--surface); padding-top: 12px; min-width: 0; }
+.daybars { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; height: 60px; }
+.daybars span { display: grid; grid-template-rows: 1fr 16px; align-items: end; justify-items: center; min-height: 0; } .daybars i { width: 100%; min-height: 2px; background: var(--line); border-radius: 3px 3px 0 0; } .daybars .over { background: var(--amber); }
+.daybars small { font-size: 12px; line-height: 16px; } .daybars em { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--ink); opacity: .45; }
+.key.warn::before { background: var(--amber); } .key.dash::before { height: 0; border-top: 2px dashed var(--line); border-radius: 0; background: none; vertical-align: middle; } .key.line::before { width: 2px; border-radius: 0; background: var(--ink); }
+.month-hours { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 16px; align-items: start; } .month-hours .panel { margin: 0; }
+.month-hours li { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--surface); font-size: 15px; }
+.hours-bar { position: relative; display: flex; height: 14px; background: var(--surface); border-radius: 4px; } .hours-bar i { height: 100%; } .hours-bar .good { background: var(--rev); } .hours-bar .sent { background: var(--blue); } .hours-bar em { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--ink); }
+.mh-nums { text-align: right; white-space: nowrap; }
+.clock-dock { position: fixed; right: 16px; bottom: 16px; z-index: 3; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 32px); background: var(--card); border: 1px solid var(--border); border-left: 6px solid var(--rev); border-radius: 12px; box-shadow: 0 6px 16px var(--shade); padding: 8px 8px 8px 14px; }
+.clock-dock[hidden] { display: none; } body:has(.clock-dock:not([hidden])) #toast { bottom: 96px; } .clock-dock a { color: var(--ink); text-decoration: none; min-width: 0; } .clock-dock b, .clock-dock small { display: block; } .clock-dock b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .clock-dock .clock-count { font-size: 22px; } .clock-dock .more { color: var(--accent); }
+@media (max-width: 1000px) {
+  .clock-cols { grid-template-columns: 1fr; gap: 32px; }
+  .weeks > li { grid-template-columns: 1fr 150px; } .answers > li { grid-template-columns: 1fr; } .wk-total, .weeks .me-status, .weeks .buttons, .weeks .more { grid-column: 1 / -1; justify-content: flex-start; } .wk-total small { display: inline; }
+}
+@media (max-width: 700px) {
+  .clock button, .clock input, .clock textarea, .weeks button, .month-hours button, .clock-dock button { min-height: 44px; } .clock-count { font-size: 38px; }
+  .week-grid th, .week-grid td { padding: 8px 6px; font-size: 14px; }
+  .stretches ul li { grid-template-columns: 1fr 48px 64px; } .st-what { grid-column: 1 / -1; } .send { grid-template-columns: 1fr; }
+}

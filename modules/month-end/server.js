@@ -1,4 +1,5 @@
 import { needed, pick } from '../../core/server/fields.js';
+import { hoursWaiting } from '../../core/server/records.js';
 import { monthList } from './rules.js';
 
 const DOERS = ['owner', 'assistant'];
@@ -15,6 +16,7 @@ async function list(ctx, month) {
   await read('worklogs', ' WHERE substr(date, 1, 7) = ?1', month);
   await read('invoices', ' WHERE period = ?1', month);
   await read('costs', ' WHERE month = ?1', month);
+  d.waiting = await hoursWaiting(ctx, month);
   const all = monthList(month, d);
   if (ctx.user.role !== 'lead') return all;
   return { ...all, lines: all.lines.filter((l) => l.side === 'in'), gone: all.gone.filter((g) => g.side === 'in'), unset: [] };

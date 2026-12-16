@@ -25,6 +25,8 @@ A folder with up to four parts. Only `server.js` and `page.js` are required.
 | `facts(ctx, document)` | What a document can take from this module: `{ 'deal.amount': '$2,600' }` |
 | `gives(ctx)` | More for the page, next to the records |
 | `settings` | `[key, type, label, { default }]` |
+| `hoursWaiting(ctx, month)` | Hours of a month that are not final yet: `[{ person_id, engagement_id, hours }]`. While a seat billed by the hour has some, its invoice draft waits and the month end list says how many. Read with `hoursWaiting` from `core/server/records.js` |
+| `narrow` | `{ worklogs: ['owner'] }`: takes the writing of another module's record away from every role not listed, when this module brings a better way. The server and the buttons follow by themselves |
 
 ## Slots (page.js)
 
@@ -42,6 +44,7 @@ Each is a function that returns a list. Nothing to say: return nothing.
 | `mine`, `workPage` | What a member sees about their own work |
 | `afterWon(deal, client)`, `wonHint`, `afterHired(candidate, person)` | What to do after a deal is won or someone is hired |
 | `papers({ deal_id, client_id, candidate_id, person_id })` | The documents of a deal, client, candidate or person |
+| `clock` | A person's own timer and week. When a module gives it, it is the first thing on My work in place of "Days worked", and the days typed by hand on Workload fold away as history |
 | `personSeats(person)`, `invoiceButtons`, `actionButton`, `formNote(entity)`, `labels` | Small pieces inside other pages |
 
 A board with stages, like deals or candidates, comes from `core/board.js` (page) and `core/server/board.js` (server).

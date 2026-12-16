@@ -27,6 +27,7 @@ function status(l) {
   if (l.off) out.push(tag(`the document says ${money(l.found.amount)}`, 'warn'));
   if (l.was !== null) out.push(tag(`it was ${money(l.was)} when ticked`, 'warn'), h('button', { class: 'small', onclick: attempt(() => mark(l, { accept: true })) }, 'Accept the new amount'));
   for (const m of l.maybe ?? []) if (!l.ticked) out.push(tag(`is it ${m.name ?? 'this one'}, ${money(m.amount)}?`, 'warn'));
+  if (!l.done && l.waiting > 0) out.push(tag(`${l.waiting.toLocaleString('en-US')} more hours not approved yet`, 'warn'));
   if (!l.done && l.how.basis === 'by the hour' && monthEnd(month) >= today) out.push(tag('so far', ''));
   if (!l.done && l.amount !== null && l.date < today) out.push(tag('late', 'bad'));
   return out;

@@ -4,7 +4,7 @@ CREATE TABLE engagements (
   term_months INTEGER NOT NULL DEFAULT 12, notice_days INTEGER NOT NULL DEFAULT 60, scope TEXT, scope_triggers TEXT);
 CREATE TABLE assignments (
   id INTEGER PRIMARY KEY, engagement_id INTEGER NOT NULL, person_id INTEGER NOT NULL,
-  start_date TEXT NOT NULL, end_date TEXT, notes TEXT);
+  start_date TEXT NOT NULL, end_date TEXT, hours_week REAL, notes TEXT);
 CREATE TABLE worklogs (
   id INTEGER PRIMARY KEY, assignment_id INTEGER NOT NULL, date TEXT NOT NULL,
   days REAL NOT NULL DEFAULT 1, hours REAL, note TEXT, source TEXT, external_id TEXT,

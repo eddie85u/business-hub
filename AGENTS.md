@@ -13,13 +13,14 @@ The library behind every hub. Owner's request, 2026-12-16: a core plus modules, 
 - A module never imports another module's page or tables. They meet through [slots and hooks](modules/README.md), so any of them can be missing. The one exception is `rules.js`: plain functions anyone may use.
 - Connectors only read. Secrets are Worker secrets, never in the database, logs or page.
 - Money is whole cents. Never guess: with no exchange rate the document waits, with no costs there is no margin, with no days logged a shared person is "not tied to a client". Say what is missing.
+- Time comes from the timer or from an owner. Nobody else types a start, an end or a length: they report what the timer missed, with a reason, and it counts once an owner accepts it. Nobody approves their own week.
 - Roles: owner sees all, lead sees client work with no costs or money results, member sees only their own work, assistant sees only the Month end list (its results, never the contracts or margins behind them). The server decides, the page only hides buttons. A new permission or money rule comes with a test.
 - Documents are owners only: agreements hold fees and pay. A final one keeps its exact text, a signed one never changes, and nothing is sent by the hub.
 - What a candidate asks or is offered: owners only. Being hired never opens a login.
 - Every change to a record is kept in `audit`.
 - At most 50 database queries per request or sync step (Cloudflare's free plan). A test counts them.
 - Words people read are plain English, short, no jargon. Green, amber and red only mean status.
-- Migrations are numbered across the whole library (`0010` crm, `0020` financials, `0030` services, `0040` workload, `0050` reviews, `0060` guides, `0070` month-end, `0090` documents, `0100` hiring). Never edit one that a live hub already ran: add the next number.
+- Migrations are numbered across the whole library (`0010` crm, `0020` financials, `0030` services, `0040` workload, `0050` reviews, `0060` guides, `0070` month-end, `0080` time, `0090` documents, `0100` hiring). Never edit one that a live hub already ran: add the next number.
 
 ## Why it is built this way
 - **No framework and no page builder:** plain JavaScript, one small build script, two dependencies (`jose` for the login signature, SortableJS 1.15.7, MIT, for dragging). Little to update in ten hubs.

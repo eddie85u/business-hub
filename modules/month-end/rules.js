@@ -25,14 +25,16 @@ const byKey = (list, f) => { const out = new Map(); for (const x of list) out.se
 
 export function monthList(month, d) {
   const out = [];
+  // Hours worked and not approved yet: while there are some, the amount is not final.
+  const waits = (b, f) => (b.basis === HOURLY ? Math.round((d.waiting ?? []).filter(f).reduce((t, w) => t + w.hours, 0) * 100) / 100 : 0);
   for (const s of d.engagements ?? []) {
     const b = seatBill(s, month, d);
-    if (b) out.push({ key: `seat:${s.id}`, side: 'in', who: find(d.clients, s.client_id)?.name ?? '?', what: s.role, amount: b.amount, how: b, date: addDays(issueDate(s, month), b.basis === HOURLY ? 1 : 0), seat: s.id, group: s.client_id });
+    if (b) out.push({ key: `seat:${s.id}`, side: 'in', who: find(d.clients, s.client_id)?.name ?? '?', what: s.role, amount: b.amount, how: b, date: addDays(issueDate(s, month), b.basis === HOURLY ? 1 : 0), seat: s.id, group: s.client_id, waiting: waits(b, (w) => w.engagement_id === s.id) });
   }
   for (const t of d.pay_terms ?? []) {
     const b = payBill(t, month, d);
     const seat = find(d.engagements, t.engagement_id);
-    if (b) out.push({ key: `pay:${t.id}`, side: 'out', who: find(d.people, t.person_id)?.name ?? '?', what: seat ? `${find(d.clients, seat.client_id)?.name}, ${seat.role}` : 'All their work', amount: b.amount, how: b, date: payDate(t, month), group: `person:${t.person_id}` });
+    if (b) out.push({ key: `pay:${t.id}`, side: 'out', who: find(d.people, t.person_id)?.name ?? '?', what: seat ? `${find(d.clients, seat.client_id)?.name}, ${seat.role}` : 'All their work', amount: b.amount, how: b, date: payDate(t, month), group: `person:${t.person_id}`, waiting: waits(b, (w) => w.person_id === t.person_id && (!t.engagement_id || w.engagement_id === t.engagement_id)) });
   }
   // Someone with their own pay that month is not paid again from the plan.
   const paid = new Set(out.map((l) => l.group));
