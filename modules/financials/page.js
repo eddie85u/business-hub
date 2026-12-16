@@ -140,10 +140,15 @@ function forecastTab() {
   const working = new Set(rows('assignments').filter((a) => !a.end_date || a.end_date >= today).map((a) => a.person_id));
   const unpaid = rows('people').filter((p) => working.has(p.id) && !rows('plan_items').some((i) => i.person_id === p.id && (planned(i, thisMonth) || i.start_month > thisMonth)));
   if (unpaid.length) gaps.push(['', `Working, with no planned cost: ${unpaid.map((p) => p.name).join(', ')}.`]);
+  // Clients we invoiced last month that the next month does not expect: a forecast without them looks worse than it is.
+  const last = shiftMonth(thisMonth, -1);
+  const expected = new Set((sets[1] ?? []).filter((l) => l.kind === 'revenue').map((l) => l.key));
+  const missing = [...new Map(actual(last, D()).filter((l) => l.kind === 'revenue' && l.key.startsWith('client:') && !expected.has(l.key)).map((l) => [l.key, l.name])).values()];
+  if (missing.length) gaps.push(['', `Invoiced in ${monthName(last)}, with nothing in the next months: ${missing.join(', ')}. If they go on, add what they pay as a plan line that counts as revenue.`]);
   const items = [...rows('plan_items')].sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || b.amount_cents - a.amount_cents);
   const year = sum(whole, (s) => s.ebitda);
   return [
-    h('div', { class: 'head' }, h('h2', {}, 'The next twelve months'), h('div', { class: 'buttons' }, add('plan_items', 'Add a planned cost', { kind: 'expense', every: 'month', start_month: thisMonth, pay_month: 'same month' }), h('button', { class: 'primary', onclick: lockPlan }, 'Lock as the plan'))),
+    h('div', { class: 'head' }, h('h2', {}, 'The next twelve months'), h('div', { class: 'buttons' }, add('plan_items', 'Add a plan line', { kind: 'expense', every: 'month', start_month: thisMonth, pay_month: 'same month' }), h('button', { class: 'primary', onclick: lockPlan }, 'Lock as the plan'))),
     h('p', { class: 'muted' }, 'It writes itself: fees of your seats, deals by their chance to win, and the costs you plan below.'),
     h('div', { class: 'stats' }, stat(short(sum(whole, (s) => s.revenue)), `revenue, ${short(sum(sure, (s) => s.revenue))} of it already signed`), stat(pct(sum(whole, (s) => s.revenue) ? sum(whole, (s) => s.gross) / sum(whole, (s) => s.revenue) : null), 'gross margin'), stat(short(year), 'EBITDA', year < 0 ? 'bad' : 'good')),
     gaps.map(([to, t]) => h('p', { class: 'note' }, t, to && [' ', h('a', { href: `#${to}` }, 'Open deals')])),
@@ -151,7 +156,7 @@ function forecastTab() {
       h('section', { class: 'panel' }, h('h3', {}, 'Revenue'), h('p', { class: 'keys' }, key('rev', 'Signed'), key('likely', 'With deals, by their chance')), columns({ label: 'Forecast revenue by month, signed and with likely deals. The same numbers are in the table below.', labels: range.map(mon), series: [{ name: 'Signed', cls: 'rev', values: sure.map((s) => s.revenue) }, { name: 'With deals', cls: 'likely', values: whole.map((s) => s.revenue) }], fmt: short, axis })),
       h('section', { class: 'panel' }, h('h3', {}, 'EBITDA'), h('p', { class: 'keys' }, key('ebitda', 'With deals'), key('rev', 'Only what is signed')), line({ label: 'Forecast EBITDA by month. The same numbers are in the table below.', labels: range.map(mon), series: [{ name: 'With deals', cls: 'ebitda', values: whole.map((s) => s.ebitda) }, { name: 'Signed', cls: 'rev', values: sure.map((s) => s.ebitda) }], fmt: short, axis }))),
     statement(range.map(mon), sets),
-    section('What you plan to spend', null, table('plan_items', items, [['What', (i) => i.label], ['Counts as', (i) => i.kind], ['Amount', (i) => money(i.amount_cents), 'num'], ['Every', (i) => i.every], ['From', (i) => monthName(i.start_month)], ['Until', (i) => (i.end_month ? monthName(i.end_month) : '')], ['Paid', (i) => (i.pay_day ? `day ${i.pay_day}${i.pay_month === 'month after' ? ', month after' : ''}` : '')]], 'Nothing yet. Start with each person and what they cost a month, then office, software and taxes.')),
+    section('What you add to the plan yourself', null, table('plan_items', items, [['What', (i) => i.label], ['Counts as', (i) => i.kind], ['Amount', (i) => money(i.amount_cents), 'num'], ['Every', (i) => i.every], ['From', (i) => monthName(i.start_month)], ['Until', (i) => (i.end_month ? monthName(i.end_month) : '')], ['Paid', (i) => (i.pay_day ? `day ${i.pay_day}${i.pay_month === 'month after' ? ', month after' : ''}` : '')]], 'Nothing yet. Start with each person and what they cost a month, then office, software and taxes.')),
   ];
 }
 

@@ -78,6 +78,8 @@ export function seed({ today, modules }) {
       ['Office', 'expense', 'Office rent', null, 45000, 'month', m(-6), 5, 'same month'], ['Claude, Google, QuickBooks', 'expense', 'Software', null, 32000, 'month', m(-6), 12, 'same month'],
       ['Outside accountant', 'expense', 'Accountant', null, 24000, 'month', m(-6), 20, 'same month'], ['Income tax advance', 'below EBITDA', 'Taxes', null, 60000, 'quarter', m(-4), 15, 'same month'],
       ['New laptop for Beto', 'expense', 'Equipment', null, 140000, 'once', m(1), 10, 'same month']]));
+    // Without seats, the fees of the clients they already have are typed in the plan.
+    if (!on('services')) out.push(ins('plan_items', 'label, kind, client_id, amount_cents, every, start_month, pay_day, pay_month', [['Harbor Homes, monthly fee', 'revenue', 1, 260000, 'month', m(-6), 5, 'month after'], ['Maple Property Group, monthly fee', 'revenue', 2, 310000, 'month', m(-4), 20, 'month after']]));
     // The plan they locked five months ago: no Birch Dental yet, a second client later than it came, and cheaper software.
     const line = (kind, key, name, usd) => ({ kind, key, name, amount: usd * 100, from: 'Plan' });
     const months = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [m(i - 5), [line('revenue', 'client:1', 'Harbor Homes', 2600), ...(i > 0 ? [line('revenue', 'client:2', 'Maple Property Group', 3100), line('direct cost', 'person:3', 'Carla Demo', 1650)] : []), line('direct cost', 'person:1', 'Ana Demo', 1200), line('direct cost', 'person:4', 'Leo Demo', 1100), line('expense', 'what:office rent', 'Office rent', 450), line('expense', 'what:software', 'Software', 180), line('expense', 'what:accountant', 'Accountant', 240)]]));

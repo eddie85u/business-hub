@@ -157,7 +157,8 @@ export async function draw() {
   const page = pages.find((p) => p.id === at()[0]) ?? pages[0];
   $('#nav').replaceChildren(...pages.map((p) => h('a', { href: `#${p.id}`, 'aria-current': p === page ? 'page' : null }, p.name)));
   $('#who').textContent = `${S.user.name}, ${S.user.role}${S.local ? ' (test)' : ''}`;
-  document.title = `${page.name} · ${title}`;
+  document.title = page ? `${page.name} · ${title}` : title;
+  if (!page) { $('#main').replaceChildren(h('p', {}, 'There is nothing here for you yet. Ask an owner of this hub.')); return; }
   try { $('#main').replaceChildren(...[await page.draw()].flat(Infinity).filter(Boolean)); } catch (e) { console.error(e); $('#main').replaceChildren(h('p', { class: 'error' }, e.message)); }
 }
 export function start(list, name) {

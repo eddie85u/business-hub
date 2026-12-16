@@ -1,0 +1,31 @@
+# AGENTS.md: business-hub
+
+The library behind every hub. Owner's request, 2026-12-16: a core plus modules, so one business takes only what it needs. What it is and who it fits: [README.md](README.md).
+
+## Where a change goes
+- **Useful to any business of that kind:** here. Then `node copy-to.mjs <business repo>`, test there, push there. A change here never reaches a live hub by itself.
+- **Only one business wants it:** that business's repo, in its own `modules/`, `connectors/`, `theme/` or `hub.config.js`. Never an `if` with a business's name here.
+- **Real client, people or money data:** nowhere in git, and never in a demo.
+
+## Rules
+- A module never imports another module's page or tables. They meet through [slots and hooks](modules/README.md), so any of them can be missing. The one exception is `rules.js`: plain functions anyone may use.
+- Connectors only read. Secrets are Worker secrets, never in the database, logs or page.
+- Money is whole cents. Never guess: with no exchange rate the document waits, with no costs there is no margin, with no days logged a shared person is "not tied to a client". Say what is missing.
+- Roles: owner sees all, lead sees client work with no costs or money results, member sees only their own work. The server decides, the page only hides buttons. A new permission or money rule comes with a test.
+- Every change to a record is kept in `audit`.
+- At most 50 database queries per request or sync step (Cloudflare's free plan). A test counts them.
+- Words people read are plain English, short, no jargon. Green, amber and red only mean status.
+- Migrations are numbered across the whole library (`0010` crm, `0020` financials, `0030` services, `0040` workload, `0050` reviews, `0060` guides). Never edit one that a live hub already ran: add the next number.
+
+## Why it is built this way
+- **No framework and no page builder:** plain JavaScript, one small build script, two dependencies (`jose` for the login signature, SortableJS 1.15.7, MIT, for dragging). Little to update in ten hubs.
+- **Why not an open-source CRM** (checked 2026-12-16): Twenty, EspoCRM, Frappe CRM and Krayin need a server that is always on; Atomic CRM (MIT) is React on Supabase. None covers seats, days, reviews and margins.
+- **One database per business,** not one for all: a mistake in one hub can't show another's data.
+- **A copy of the library in each business's repo:** Cloudflare builds it alone, and each hub moves to a new version when someone has tested it.
+
+## Work on it
+`npm test` before every commit. `npm run demo` builds the starter with an invented company. `demo/build.mjs <config> <folder>` does the same for any hub: the real server code and an SQLite database run inside the browser. Look at it at 412, 820, 1440 and 2200 wide.
+
+## Not done yet
+- Alegra with a real account. To confirm there: which plan includes the API, the currency of a payment on a dollar invoice, and the name of the bank balance field.
+- Balance sheet, taxes by country, stock, appointments, Spanish pages, more connectors. Build each when a business asks.
