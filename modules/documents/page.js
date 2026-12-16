@@ -69,7 +69,7 @@ function papers(links) {
   const ids = Object.entries(links).filter(([, v]) => v);
   const mine = rows('documents').filter((d) => d.status !== 'cancelled' && ids.some(([k, v]) => d[k] === v));
   const kind = links.deal_id || links.client_id ? 'client' : 'person';
-  const lacking = S.templates.filter((t) => t.for === kind && !mine.some((d) => d.template === t.name && (t.once || !links.deal_id || d.deal_id === links.deal_id)));
+  const lacking = S.templates.filter((t) => t.for.includes(kind) && !mine.some((d) => d.template === t.name && (t.once || !links.deal_id || d.deal_id === links.deal_id)));
   const make = (t) => attempt(async () => { const { id } = await api('POST', '/api/document', { template: t.name, ...Object.fromEntries(ids) }); await refresh(); toast(`${t.title}: draft ready`); go(id); });
   return (mine.length > 0 || lacking.length > 0) && [h('div', { class: 'buttons papers' }, h('span', { class: 'muted' }, 'Documents:'), mine.map((d) => h('button', { class: 'small', onclick: () => go(d.id) }, `${d.title} `, badge(d))), lacking.map((t) => h('button', { class: 'small', onclick: make(t) }, `Prepare: ${t.title}`)))];
 }

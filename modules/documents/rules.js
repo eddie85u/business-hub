@@ -1,7 +1,7 @@
 // Document templates: plain text files with blanks. Read when a hub is built, so a mistake in one stops the build and not a signature.
 /* title: NDA
-   for: client            client or person
-   when: won              won or hired: prepared by itself then. Empty: only by hand
+   for: client            client, person, or both with a comma
+   when: won              won, hired, or both: prepared by itself then. Empty: only by hand
    once: yes              one per client or person, not one per deal
    number: yes            gives it a number like HRB-5521
    note: shown to the owner, never printed
@@ -29,8 +29,9 @@ export function parseTemplate(name, text) {
     for (const x of on) if (!MARKS.includes(x)) stop(`"${x}" is not a mark`);
     t.fields.push({ key: m[2], label, from: sources, ...Object.fromEntries(on.map((x) => [x, true])) });
   }
-  if (!t.title || !['client', 'person'].includes(t.for)) stop('it needs a title, and "for: client" or "for: person"');
-  if (t.when && !['won', 'hired'].includes(t.when)) stop('"when" is won or hired');
+  for (const k of ['for', 'when']) t[k] = (t[k] ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+  if (!t.title || !t.for.length || !t.for.every((x) => ['client', 'person'].includes(x))) stop('it needs a title, and "for: client" or "for: person"');
+  if (!t.when.every((x) => ['won', 'hired'].includes(x))) stop('"when" is won or hired');
   if (t.number) t.fields.unshift({ key: 'number', label: 'Number', from: [] });
   for (const [, key] of t.body.matchAll(/\{\{(\w+)\}\}/g)) if (!t.fields.some((f) => f.key === key)) stop(`{{${key}}} has no field`);
   return t;

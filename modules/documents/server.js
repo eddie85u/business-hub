@@ -36,8 +36,9 @@ async function open(ctx, id) {
   for (const o of others) if (o.status === 'signed') facts[`signed.${o.template}`] = o.signed_on;
   const done = fill(template, facts, JSON.parse(raw), Object.assign({}, ...others.map((o) => JSON.parse(o.typed))));
   const missing = [...done.missing, ...['us.legal_name', 'us.signer'].filter((k) => !facts[k]).map(() => 'Who signs for us (in Setup)').slice(0, 1)];
-  const them = done.fields.find((x) => x.key === 'party')?.value || facts[`${template.for}.legal_name`] || facts.for || '';
-  return { doc, out: { ...out, number: done.fields.find((x) => x.key === 'number')?.value ?? null, text: done.text, fields: done.fields, missing, signers: [{ name: facts['us.legal_name'] ?? '', by: [facts['us.signer'], facts['us.signer_title']].filter(Boolean).join(', ') }, { name: them, by: template.for === 'person' ? them : '' }] } };
+  const person = !facts.client_id && !facts.deal_id;
+  const them = done.fields.find((x) => x.key === 'party')?.value || facts['client.legal_name'] || facts.for || '';
+  return { doc, out: { ...out, number: done.fields.find((x) => x.key === 'number')?.value ?? null, text: done.text, fields: done.fields, missing, signers: [{ name: facts['us.legal_name'] ?? '', by: [facts['us.signer'], facts['us.signer_title']].filter(Boolean).join(', ') }, { name: them, by: person ? them : '' }] } };
 }
 
 async function make(ctx, template, links) {
@@ -53,7 +54,7 @@ async function make(ctx, template, links) {
 }
 // Everything a template asks for at this moment, once. Runs for whoever moved the card, even if they can't open the result.
 async function prepare(ctx, when, links) {
-  const due = ctx.reg.documents.filter((t) => t.when === when);
+  const due = ctx.reg.documents.filter((t) => t.when.includes(when));
   if (!due.length) return;
   const have = await family(ctx, await factsFor(ctx, links));
   for (const t of due) {
