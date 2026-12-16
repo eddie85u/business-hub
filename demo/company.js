@@ -1,0 +1,143 @@
+// An invented services firm for demos and tests. Never real clients, people or amounts.
+// Every date counts back from today, so a demo never looks old.
+import { addDays, dayOf, monday, monthOf, shiftMonth } from '../core/dates.js';
+
+const RATE = 4100; // invented: Colombian pesos for one dollar
+const q = (v) => (v === null || v === undefined ? 'NULL' : typeof v === 'number' ? String(v) : `'${String(v).replaceAll("'", "''")}'`);
+const ins = (table, cols, rows) => `INSERT INTO ${table} (${cols}) VALUES\n${rows.map((r) => `(${r.map(q).join(', ')})`).join(',\n')};`;
+
+const PAY = { 'Ana Demo': 1200, 'Leo Demo': 1100, 'Carla Demo': 1650, 'Beto Demo': 3000 };
+
+/* ---------- what the hub knows on its own ---------- */
+export function seed({ today, modules }) {
+  const now = monthOf(today);
+  const m = (n) => shiftMonth(now, n);
+  const d = (n) => addDays(today, n);
+  const on = (name) => modules.includes(name);
+  const at = (n, time = '15:00:00') => `${d(n)}T${time}Z`;
+  const out = [
+    ins('people', 'id, name, country', [[1, 'Ana Demo', 'Colombia'], [2, 'Beto Demo', 'Argentina'], [3, 'Carla Demo', 'Peru'], [4, 'Leo Demo', 'Colombia']]),
+    ins('users', 'email, name, role, person_id', [['owner@demo.test', 'Olivia', 'owner', null], ['lead@demo.test', 'Leo', 'lead', 4], ['ana@demo.test', 'Ana', 'member', 1]]),
+    ins('clients', 'id, name, legal_name, status, contacts, systems', [[1, 'Harbor Homes', 'Harbor Homes LLC', 'active', 'Pat Doe, COO', 'QuickBooks'], [2, 'Maple Property Group', 'Maple Property Group LLC', 'active', 'Robin Roe, Controller', 'AppFolio'], [3, 'Birch Dental', 'Birch Dental Inc', 'active', 'Sam Poe, Owner', 'Xero']]),
+  ];
+  if (on('crm')) {
+    out.push(ins('deals', 'id, title, client_id, contact, owner, source, kind, stage_id, position, stage_since, amount_cents, billing, cost_cents, expected_start, next_step, next_date, notes, lost_reason', [
+      [1, 'Harbor: second clerk', 1, 'Pat Doe', 'Leo', 'Account review', 'upsell', 2, 1, d(-6), 260000, 'monthly', 125000, d(33), 'Offer it on the review call', d(2), 'Bills are up since October and Pat wants vendor calls off the team.', null],
+      [2, 'Cedar Foods', null, 'Lee Moe, CFO', 'Olivia', 'LinkedIn', 'new', 3, 1, d(-5), 310000, 'monthly', 170000, d(26), 'Follow up on the proposal', today, null, null],
+      [3, 'Juniper Hotels', null, 'Kim Foe', 'Olivia', 'Referral', 'new', 3, 2, d(-22), 590000, 'monthly', null, null, 'Answer their security questions', d(-2), null, null],
+      [4, 'Alder Clinics', null, 'Max Loe', 'Leo', 'Website', 'new', 1, 1, d(-2), 260000, 'monthly', null, null, 'First call', d(5), null, null],
+      [5, 'Willow Lofts', null, 'Ray Zoe', 'Leo', 'LinkedIn', 'new', 1, 2, d(-26), null, 'monthly', null, null, null, null, null, null],
+      [6, 'Aspen Builders', null, 'Jo Voe, Owner', 'Olivia', 'Referral', 'new', 4, 1, d(-3), 420000, 'monthly', null, d(19), 'Signed agreement back', d(2), 'AP and AR clerk plus part of a senior.', null],
+      [7, 'Birch Dental', 3, 'Sam Poe', 'Olivia', 'Website', 'new', 5, 1, d(-15), 590000, 'monthly', 300000, d(-9), null, null, null, null],
+      [8, 'Spruce Retail', null, 'Al Noe', 'Leo', 'LinkedIn', 'new', 6, 1, d(-28), 260000, 'monthly', null, null, null, null, null, 'Hired in house'],
+      [9, 'Cedar Foods: books clean-up', null, 'Lee Moe, CFO', 'Olivia', 'LinkedIn', 'new', 2, 2, d(-5), 180000, 'once', 60000, d(26), 'Send the price with the proposal', d(1), null, null]]));
+    const leo = ['Leo', 'lead@demo.test'];
+    const olivia = ['Olivia', 'owner@demo.test'];
+    out.push(ins('notes', 'deal_id, client_id, kind, body, at, author, email', [
+      [1, null, 'moved', 'Added in Lead', at(-12), ...leo], [1, null, 'call', 'Pat said bills keep piling up on Mondays. Open to a second person if the review goes well.', at(-6), ...leo], [1, null, 'moved', 'Lead to Call', at(-6, '15:02:00'), ...leo],
+      [2, null, 'call', 'Good first call. They close the books in 20 days and want 8.', at(-8), ...olivia], [2, null, 'moved', 'Call to Proposal', at(-5), ...olivia], [2, null, 'email', 'Sent the proposal for a senior accountant.', at(-5, '15:05:00'), ...olivia],
+      [3, null, 'meeting', 'Met Kim and their IT lead. They want to know how logins are handled.', at(-22), ...olivia], [6, null, 'email', 'Agreement sent. Jo will sign this week.', at(-3), ...olivia],
+      [null, 2, 'call', 'Robin: the last two owner statements were on time. Much better.', at(-14), ...leo]]));
+  }
+  if (on('services')) {
+    const start = { 1: `${m(-6)}-01`, 2: `${m(-4)}-03`, 3: d(-9) };
+    out.push(ins('engagements', 'id, client_id, role, agreement_no, fee_cents, hours_week, start_date, scope, scope_triggers', [
+      [1, 1, 'Accounting Clerk', 'HRB-5521', 260000, 40, start[1], 'Bills, bank coding, tenant invoices', 'New entity, new role, more properties'], [2, 2, 'Senior Accountant', 'MPL-3310', 310000, 40, start[2], 'Reconciliations, owner statements', 'New entity, more properties'], [3, 3, 'Controller', 'BRD-8034', 590000, 30, start[3], 'Month-end close, cash flow report', 'New entity, role or hours']]));
+    out.push(ins('assignments', 'id, engagement_id, person_id, start_date', [[1, 1, 1, start[1]], [2, 2, 3, start[2]], [3, 3, 2, start[3]], [4, 1, 4, start[1]], [5, 2, 4, start[2]], [6, 3, 4, start[3]]]));
+    const logs = [[1, d(-1)], [1, d(-2)], [1, d(-5)], [2, d(-1)], [3, d(-1)]];
+    for (let i = -6; i < 0; i += 1) { logs.push([4, `${m(i)}-02`], [4, `${m(i)}-04`]); if (i >= -4) logs.push([5, `${m(i)}-05`], [5, `${m(i)}-09`], [5, `${m(i)}-10`]); }
+    out.push(ins('worklogs', 'assignment_id, date, days', logs.map((x) => [...x, 1])));
+  }
+  if (on('workload')) {
+    const extra = { 5: 'Weekly occupancy report', 9: 'Setting up two new properties', 12: 'Vendor calls' };
+    const wave = [2, -3, 4, 0, -2, 3, 1, -4, 2, 3, -1, 0, 2];
+    const rows = [];
+    for (let i = 0; i < 13; i += 1) {
+      const week = addDays(monday(today), -7 * (13 - i));
+      const g = Math.max(0, i - 4);
+      rows.push([1, week, 39 + Math.round(g * 0.65), Math.round(60 + g * 3.1 + wave[i]), Math.round(208 + g * 8 + wave[i] * 3), 8 + (i > 5) + (i > 8), extra[i] ?? null], [2, week, 40 + Math.sign(wave[i]), 34 + wave[i], 150 + wave[i] * 2, 12, null]);
+    }
+    out.push(ins('workloads', 'engagement_id, week_start, hours, bills, transactions, properties, extra', rows));
+  }
+  if (on('reviews')) {
+    out.push(ins('reviews', 'id, client_id, kind, due_date, status, outcome', [
+      [1, 1, '30-day', `${m(-5)}-01`, 'done', 'business as usual'], [2, 1, '60-day', `${m(-4)}-01`, 'done', 'business as usual'], [3, 1, 'quarterly', d(2), 'surveys out', null],
+      [4, 2, '30-day', `${m(-3)}-02`, 'done', 'business as usual'], [5, 2, '60-day', `${m(-2)}-02`, 'done', 'fix plan'], [6, 2, 'quarterly', d(19), 'planned', null], [7, 3, '30-day', d(21), 'planned', null], [8, 3, '60-day', d(51), 'planned', null]]));
+    out.push(ins('client_surveys', 'review_id, respondent, date, overall, person_score, company_score, keep, change, scope_changes, wish', [
+      [2, 'Pat Doe', dayOf(m(-5), 28), 8, 8, 8, 'Clear emails', 'Earlier weekly report', null, null], [3, 'Pat Doe', d(-2), 9, 10, 9, 'Quick replies', null, 'Two more properties since October', 'Vendor calls'], [5, 'Robin Roe', dayOf(m(-3), 30), 6, 7, 6, 'Good detail', 'Owner statements came late twice', null, null]]));
+    out.push(ins('team_surveys', 'review_id, person_id, date, seat_score, workload, hours_week, extra_tasks, company_score', [[3, 1, d(-5), 8, 'alta', 45, 'Reporte semanal nuevo', 9], [5, 3, dayOf(m(-3), 28), 6, 'alta', 44, null, 7]]));
+    out.push(ins('actions', 'client_id, review_id, title, owner, due_date, status', [[1, 3, 'Agree a list of included reports', 'Leo', d(6), 'open'], [2, 5, 'Owner statements out by day 5', 'Carla', d(-11), 'done'], [2, 5, 'Check in with Robin before the review', 'Leo', d(7), 'open']]));
+  }
+  if (on('guides')) out.push(ins('guides', 'title, body', [['How we run a review', 'One call, twenty minutes.\n\n## Before\n- Send both surveys ten days ahead\n- Read the workload of the seat\n\n## On the call\n1. What works\n2. What to change\n3. What comes next']]));
+  if (on('financials')) {
+    out.push(ins('rates', 'month, currency, per_unit', Array.from({ length: 8 }, (_, i) => [m(i - 6), 'COP', RATE])));
+    out.push(ins('categories', 'name, kind', [['Consultants', 'direct cost'], ['Office rent', 'expense'], ['Software', 'expense'], ['Accountant', 'expense'], ['Taxes', 'below EBITDA']]));
+    const person = (id, label, usd, from) => [label, 'direct cost', null, id, usd * 100, 'month', from, 28, 'same month'];
+    out.push(ins('plan_items', 'label, kind, category, person_id, amount_cents, every, start_month, pay_day, pay_month', [
+      person(1, 'Ana', PAY['Ana Demo'], m(-6)), person(4, 'Leo, account lead', PAY['Leo Demo'], m(-6)), person(3, 'Carla', PAY['Carla Demo'], m(-4)), person(2, 'Beto', PAY['Beto Demo'], now),
+      ['Office', 'expense', 'Office rent', null, 45000, 'month', m(-6), 5, 'same month'], ['Claude, Google, QuickBooks', 'expense', 'Software', null, 32000, 'month', m(-6), 12, 'same month'],
+      ['Outside accountant', 'expense', 'Accountant', null, 24000, 'month', m(-6), 20, 'same month'], ['Income tax advance', 'below EBITDA', 'Taxes', null, 60000, 'quarter', m(-4), 15, 'same month'],
+      ['New laptop for Beto', 'expense', 'Equipment', null, 140000, 'once', m(1), 10, 'same month']]));
+    // The plan they locked five months ago: no Birch Dental yet, a second client later than it came, and cheaper software.
+    const line = (kind, key, name, usd) => ({ kind, key, name, amount: usd * 100, from: 'Plan' });
+    const months = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [m(i - 5), [line('revenue', 'client:1', 'Harbor Homes', 2600), ...(i > 0 ? [line('revenue', 'client:2', 'Maple Property Group', 3100), line('direct cost', 'person:3', 'Carla Demo', 1650)] : []), line('direct cost', 'person:1', 'Ana Demo', 1200), line('direct cost', 'person:4', 'Leo Demo', 1100), line('expense', 'what:office rent', 'Office rent', 450), line('expense', 'what:software', 'Software', 180), line('expense', 'what:accountant', 'Accountant', 240)]]));
+    out.push(ins('plans', 'name, start_month, locked_at, locked_by, body', [[`Plan ${m(-5).slice(0, 4)}`, m(-5), `${m(-5)}-01T14:00:00Z`, 'Olivia', JSON.stringify(months)]]));
+    out.push(ins('settings', 'key, value', [['cash_floor_cents', '800000']]));
+  }
+  return `${out.join('\n')}\n`;
+}
+
+/* ---------- what its billing system answers ----------
+   Same shapes as Alegra's public docs: a Colombian company that invoices in dollars and pays most people in pesos. */
+export function alegra({ today }) {
+  const now = monthOf(today);
+  const usd = { code: 'USD', symbol: '$', exchangeRate: RATE };
+  const [invoices, bills, payments] = [[], [], []];
+  let n = 100;
+  const invoice = (who, date, due, total, paidOn) => {
+    n += 1;
+    const paid = paidOn && paidOn <= today;
+    invoices.push({ id: String(n), date, dueDate: due, status: paid ? 'closed' : 'open', client: { id: String(who[0]), name: who[1] }, numberTemplate: { id: '1', prefix: 'D-', number: n }, currency: usd, total, totalPaid: paid ? total : 0, balance: paid ? 0 : total, payments: paid ? [{ id: `9${n}`, number: String(n), date: paidOn, amount: String(total), paymentMethod: 'transfer', status: 'open' }] : [] });
+  };
+  const bill = (name, date, usdAmount, inPesos = true) => {
+    if (date > today) return;
+    n += 1;
+    const total = inPesos ? usdAmount * RATE : usdAmount;
+    const due = addDays(date, 3);
+    const paid = due <= today;
+    bills.push({ id: String(n), date, dueDate: due, status: paid ? 'closed' : 'open', provider: { id: `p${name}`, name }, total, ...(inPesos ? {} : { currency: usd }), payments: paid ? [{ id: `8${n}`, number: String(n), date: due, amount: total, status: 'open' }] : [], purchases: { categories: [{ id: '51', name: 'Consultants', total }] } });
+  };
+  const spend = (category, label, date, usdAmount, currency) => {
+    if (date > today) return;
+    n += 1;
+    const total = currency ? usdAmount : usdAmount * RATE;
+    payments.push({ id: `7${n}`, date, type: 'out', status: 'open', amount: String(total), client: { id: label, name: label }, bankAccount: { id: '1', name: 'Bancolombia', type: 'bank' }, ...(currency ? { currency } : {}), categories: [{ id: category, name: category, price: total, quantity: 1 }] });
+  };
+  const [harbor, maple, birch] = [[1, 'Harbor Homes LLC'], [2, 'MAPLE PROPERTY GROUP, LLC'], [3, 'Birch Dental Inc.']];
+  for (let i = -6; i <= 0; i += 1) {
+    const m = shiftMonth(now, i);
+    const day = (x) => dayOf(m, x);
+    if (i < 0) invoice(harbor, day(1), day(12), 2600, day(11)); else invoice(harbor, day(1), addDays(today, 3), 2600);
+    if (i === -2) invoice(harbor, day(18), day(28), 900, day(27)); // a one-time clean-up
+    if (i >= -4) { if (i < 0) invoice(maple, day(1), day(6), i === -4 ? 2900 : 3100, day(i === -1 ? 21 : 8)); else invoice(maple, day(1), addDays(today, -4), 3100); }
+    bill('Ana Demo', day(25), PAY['Ana Demo']);
+    bill('Leo Demo', day(25), PAY['Leo Demo']);
+    if (i >= -4) bill('Carla Demo', day(25), PAY['Carla Demo'] + (i === -1 ? 480 : 0), false);
+    spend('Office rent', 'Office landlord', day(5), 450);
+    spend('Software', 'Software', day(12), i >= -1 ? 320 : 180);
+    spend('Accountant', 'Outside accountant', day(20), 240);
+    if (i % 3 === -1) spend('Taxes', 'Tax office', day(15), 600);
+  }
+  invoice(birch, addDays(today, -9), addDays(today, -4), 4758.06, addDays(today, -2));
+  spend('Software', 'Design tool', addDays(today, -6), 39, { code: 'EUR', symbol: '€', exchangeRate: 0 });
+  const accounts = [{ id: '1', name: 'Bancolombia', type: 'bank', status: 'active', balance: 27880000 }, { id: '2', name: 'US account', type: 'bank', status: 'active', currency: { code: 'USD' }, balance: 5350.4 }, { id: '3', name: 'Company card', type: 'credit-card', status: 'active', balance: -1200000 }];
+  const lists = { '/invoices': invoices, '/bills': bills, '/payments': payments, '/bank-accounts': accounts };
+  // Stands in for fetch: same address, login, paging and order as the real thing.
+  return async (address, { headers } = {}) => {
+    const url = new URL(address);
+    if (!headers?.Authorization?.startsWith('Basic ')) return Response.json({ code: 401 }, { status: 401 });
+    const list = lists[url.pathname.replace('/api/v1', '')];
+    const start = Number(url.searchParams.get('start'));
+    return Response.json([...list].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')).slice(start, start + Math.min(30, Number(url.searchParams.get('limit')))));
+  };
+}

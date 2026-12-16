@@ -1,0 +1,8 @@
+:root {
+  color-scheme: light;
+  --canvas: #F6F7F9; --surface: #ECEFF3; --ink: #1B2430; --muted: #566273; --accent: #2F5BB7; --border: #CDD4DE; --card: #fff;
+  --good: #DFF0E6; --warn: #FBEFCB; --bad: #F8DFDA; --bad-ink: #8C2A1C; --cost: #C4762B; --rev: #1F7F5F; --blue: #3D6DB3; --amber: #D9A21B; --red: #C2452F; --warn-ink: #7A5200; --lift: 0 1px 2px rgb(27 36 48 / .08);
+  --good-soft: #F1F8F3; --warn-soft: #FDF7E3; --bad-soft: #FCEFEC; --quiet: #B7BFCA; --line: #8993A1; --grid: #E2E6EC; --axis: #A6AFBB;
+  --accent-soft: #93ABDA; --focus: #7C9BDB; --veil: rgb(27 36 48 / .5); --shade: rgb(27 36 48 / .15); --hover: rgb(27 36 48 / .06);
+  --font: system-ui, -apple-system, 'Segoe UI', sans-serif; --title: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}

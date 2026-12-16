@@ -1,0 +1,80 @@
+import { needed, pick } from '../../core/server/fields.js';
+import { scopeCheck } from '../workload/rules.js';
+import { firstReviews, nextQuarterly, path } from './rules.js';
+
+const ALL = ['owner', 'lead'];
+const OWN = ['owner', 'lead', 'member'];
+
+// The text to paste into the review model. It goes into an AI tool, so it leaves out
+// costs, fees, and the client's and our people's names. Typed answers can still mention them.
+async function packet(ctx, _body, id) {
+  if (!ctx.canRead('client_surveys')) throw new ctx.Refused(403, 'Not allowed');
+  const [review] = await ctx.read('reviews', id);
+  if (!review) throw new ctx.Refused(404, 'Not found');
+  const all = async (e, f) => (await ctx.read(e)).filter(f);
+  const seats = await all('engagements', (e) => e.client_id === review.client_id && !e.end_date);
+  const loads = await all('workloads', (w) => seats.some((s) => s.id === w.engagement_id));
+  const surveys = await all('client_surveys', (s) => s.review_id === id);
+  const team = await all('team_surveys', (s) => s.review_id === id);
+  const actions = await all('actions', (a) => a.client_id === review.client_id);
+  const answers = (entity, row, skip) => ctx.reg.entities[entity].fields.filter(([n]) => !skip.includes(n) && row[n] !== null).map(([n, , label]) => `- ${label}: ${row[n]}`);
+  const out = [`Review: ${review.kind}, ${review.due_date}`, `Path by score: ${path(surveys.map((s) => s.overall))}`, ''];
+  for (const s of seats) {
+    const check = scopeCheck(loads.filter((w) => w.engagement_id === s.id));
+    out.push(`## Seat: ${s.role}`, `Since ${s.start_date}. ${s.hours_week ?? '?'} hours a week.`, `Scope: ${s.scope ?? 'not known'}`, `What reopens the fee: ${s.scope_triggers ?? 'not known'}`, `Weeks of workload logged: ${check.weeks}${check.ready ? '' : ' (too few to compare: six needed)'}`);
+    for (const m of check.metrics) out.push(`- ${m.key}: baseline ${m.base.toFixed(1)}, now ${m.now === null ? 'not known' : m.now.toFixed(1)}${m.change === null ? '' : ` (${m.change >= 0 ? '+' : ''}${Math.round(m.change * 100)}%)`}`);
+    out.push('Asked for outside the scope:', ...(check.extras.length ? check.extras.map((x) => `- week of ${x.week}: ${x.text}`) : ['- none logged']), '');
+  }
+  out.push('## Client survey', ...(surveys.length ? surveys.flatMap((s, i) => [`Client contact ${i + 1}:`, ...answers('client_surveys', s, ['review_id', 'respondent', 'date'])]) : ['Not answered yet']), '');
+  if (ctx.canRead('team_surveys')) out.push('## Team survey (internal, never quote to the client)', ...(team.length ? team.flatMap((s) => answers('team_surveys', s, ['review_id', 'person_id', 'date'])) : ['Not answered yet']), '');
+  out.push('## Actions so far', ...(actions.length ? actions.map((a) => `- [${a.status}] ${a.title} (${a.owner ?? 'no owner'}, ${a.due_date ?? 'no date'})`) : ['- none']));
+  return { text: out.join('\n') };
+}
+
+export default {
+  name: 'reviews',
+  title: 'Account reviews',
+  adds: 'Planned 30-day, 60-day and quarterly reviews, client and team surveys, and an action plan.',
+  entities: {
+    reviews: { one: 'Review', read: OWN, write: ALL, fields: [
+      ['client_id', 'ref', 'Client', { ref: 'clients', required: true }],
+      ['kind', 'pick', 'Kind', pick('30-day', '60-day', 'quarterly')], ['due_date', 'date', 'Date', needed],
+      ['status', 'pick', 'Status', pick('planned', 'surveys out', 'done')],
+      ['outcome', 'pick', 'Outcome', { hideOwn: true, options: ['business as usual', 'scope trimmed', 'fee changed', 'fix plan'] }],
+      ['summary', 'long', 'Summary', { hideOwn: true }]] },
+    client_surveys: { one: 'Client survey', read: ALL, write: ALL, fields: [
+      ['review_id', 'ref', 'Review', { ref: 'reviews', required: true }], ['respondent', 'text', 'Who answered', needed],
+      ['date', 'date', 'Date'], ['overall', 'score', 'Happy with us overall'], ['person_score', 'score', 'The person in the seat'],
+      ['company_score', 'score', 'The company'], ['keep', 'long', 'Working well'], ['change', 'long', 'One thing to change'],
+      ['scope_changes', 'long', 'What changed in the work'], ['upcoming', 'long', 'Coming in the next 3 months'],
+      ['wish', 'long', "Work they wish wasn't on their plate"]] },
+    team_surveys: { one: 'Team survey', read: ['owner', 'member'], write: ['owner', 'member'], fields: [
+      ['review_id', 'ref', 'Review', { ref: 'reviews', required: true }], ['person_id', 'ref', 'Person', { ref: 'people', required: true }],
+      ['date', 'date', 'Date'], ['seat_score', 'score', '¿Cómo te sientes en esta cuenta?'],
+      ['workload', 'pick', '¿Cómo está tu carga?', { options: ['muy baja', 'bien', 'alta', 'no es sostenible'] }],
+      ['hours_week', 'num', 'Horas en una semana normal'], ['extra_tasks', 'long', 'Tareas fuera del plan inicial'],
+      ['time_sinks', 'long', '¿Qué te quita más tiempo del que debería?'],
+      ['client_support', 'long', 'Accesos, instrucciones y respuestas del cliente'], ['training', 'long', 'Apoyo o entrenamiento que ayudaría'],
+      ['opportunities', 'long', '¿Qué más necesita el cliente?'], ['company_score', 'score', '¿Cómo te apoyamos como empresa?'],
+      ['other', 'long', '¿Algo más?']] },
+    actions: { one: 'Action', read: ALL, write: ALL, fields: [
+      ['title', 'text', 'Action', needed], ['client_id', 'ref', 'Client', { ref: 'clients', required: true }],
+      ['review_id', 'ref', 'Review', { ref: 'reviews' }], ['owner', 'text', 'Owner'], ['due_date', 'date', 'Due'],
+      ['status', 'pick', 'Status', pick('open', 'done')]] },
+  },
+  needs: ['services'],
+  own: {
+    reviews: { where: 'client_id IN (SELECT client_id FROM engagements WHERE id IN (SELECT engagement_id FROM assignments WHERE person_id = ?1))' },
+    team_surveys: { where: 'person_id = ?1', check: async (ctx, row) => row.person_id === ctx.user.person_id && (await ctx.read('reviews', row.review_id)).length === 1 },
+  },
+  async after(ctx, entity, row, before, id) {
+    // A new seat brings its day-30 and day-60 reviews with it.
+    if (entity === 'engagements' && !before) for (const r of firstReviews(row.start_date)) await ctx.insert('reviews', { client_id: row.client_id, ...r });
+    // Closing a 60-day or quarterly review plans the next quarterly one.
+    if (entity === 'reviews' && row.status === 'done' && before?.status !== 'done' && row.kind !== '30-day') {
+      const later = await ctx.db.prepare("SELECT 1 AS x FROM reviews WHERE client_id = ? AND status <> 'done' AND id <> ? AND due_date > ?").bind(row.client_id, id, row.due_date).first();
+      if (!later) await ctx.insert('reviews', { client_id: row.client_id, kind: 'quarterly', due_date: nextQuarterly(row.due_date) });
+    }
+  },
+  routes: { 'GET review': packet },
+};

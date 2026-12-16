@@ -1,0 +1,12 @@
+{
+  "name": "business-hub",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --disable-warning=ExperimentalWarning test/*.test.mjs",
+    "demo": "node demo/build.mjs examples/starter/hub.config.js dist/demo"
+  },
+  "dependencies": { "jose": "^6.0.0" },
+  "devDependencies": { "esbuild": "^0.27.0" }
+}
