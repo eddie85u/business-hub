@@ -144,7 +144,7 @@ export function hub(stage, modules, places, ARMS) {
     const r = canvas.getBoundingClientRect(); W = r.width; H = r.height; narrow = W < 900;
     // The room the floating blocks have: beside the first text, or under it on a phone, and inside the screen.
     const u = narrow ? Math.min(W / 11.5, H / 17) : Math.min(W / 19, H / 11.7), x = narrow ? W / 2 : W * .735, y = H * (narrow ? .77 : .61), text = stage.querySelector('.hero > div');
-    spread(narrow ? 1.7 - x / u : Math.max(-5.2, Math.min(-3.5, (text.offsetLeft + text.offsetWidth - x) / u + 2.4)), (W - x) / u - 1.9, narrow ? 1.7 - (y - text.offsetTop - text.offsetHeight) / u : 1.4 - y / u, (H - y) / u - (narrow ? 2.4 : 2.75));
+    spread(narrow ? 1.7 - x / u : Math.max(-5.2, Math.min(-3.5, (text.offsetLeft + text.offsetWidth - x) / u + 2.4)), (W - x) / u - (narrow ? 1.9 : 2.25), narrow ? 1.7 - (y - text.offsetTop - text.offsetHeight) / u : 1.4 - y / u, (H - y) / u - (narrow ? 2.4 : 2.75));
     scene.size(W, H, Math.min(devicePixelRatio || 1, narrow ? 2 : 1.75) * speed.share);
     // Where each text rests on the screen: in the middle, or low on a phone.
     acts = [...stage.querySelectorAll('.act')].map((a, i) => (i ? (narrow ? a.offsetTop + a.offsetHeight - innerHeight : a.offsetTop + a.offsetHeight / 2 - innerHeight / 2) : 0));
