@@ -67,4 +67,4 @@ This repo holds only code and an invented company. Each business's data lives in
 
 ## License
 
-None yet: you can read the code and try the demo, but please ask before using it. SortableJS, in `core/vendor/`, is MIT.
+None yet: you can read the code and try the demo, but please ask before using it. SortableJS, in `core/vendor/`, is MIT. The website's letters, Funnel Display and Funnel Sans, are under the [SIL Open Font License](site/OFL.txt).

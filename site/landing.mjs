@@ -53,6 +53,6 @@ export async function buildLanding(out) {
   const html = readFileSync(here('landing.html'), 'utf8').replace(/\{\{([A-Z]+)\}\}/g, (all, k) => { if (!(k in fill)) throw new Error(`landing.html asks for ${all}`); return fill[k]; });
   mkdirSync(join(out, 'landing'), { recursive: true });
   writeFileSync(join(out, 'index.html'), html);
-  for (const f of readdirSync(here(''))) if (/\.(webp|woff2|js)$/.test(f)) cpSync(here(f), join(out, 'landing', f));
+  for (const f of readdirSync(here(''))) if (/\.(webp|woff2|js|txt)$/.test(f)) cpSync(here(f), join(out, 'landing', f));
   cpSync(new URL('../brand', import.meta.url), join(out, 'brand'), { recursive: true });
 }
