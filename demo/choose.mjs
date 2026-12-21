@@ -25,30 +25,40 @@ export async function buildChoose(out, { picked = [] } = {}) {
   const html = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Business Hub: choose your modules</title>
+<link rel="icon" href="../brand/favicon.svg">
 <style>
-:root { color-scheme: light dark; --line: #8884; --soft: #8881; }
-body { font: 16px/1.5 system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; }
-h1 { font-size: 28px; margin: 0 0 4px; } h2 { font-size: 18px; margin: 32px 0 8px; }
-.muted, small { opacity: .75; } a { color: inherit; }
-.pick { display: flex; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; margin: 8px 0; cursor: pointer; }
-.pick input { width: 20px; height: 20px; margin-top: 3px; flex: none; }
-.pick:has(input:checked) { background: var(--soft); }
-code { font-size: 13px; opacity: .7; }
-pre { background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 16px; overflow-x: auto; font-size: 14px; }
-.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-button, input[type=text] { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--soft); color: inherit; min-height: 40px; }
-button { cursor: pointer; } #note { min-height: 1.5em; }
-ol li { margin: 4px 0; }
+@font-face { font-family: Display; src: url(../landing/display.woff2) format('woff2'); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: Text; src: url(../landing/text.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
+:root { color-scheme: light; --blue: #1b35f5; --ink: #0b0d1f; --lime: #d8ff3e; --line: #d3d6e6; --soft: #eef0fa; --edge: max(20px, calc(50vw - 520px)); }
+* { box-sizing: border-box; min-width: 0; }
+body { font: 17px/1.5 Text, system-ui, sans-serif; margin: 0; color: var(--ink); background: #fff; }
+header { background: var(--blue); color: #fff; padding: 18px var(--edge) 44px; } header img { display: block; height: 30px; width: auto; }
+header nav { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; align-items: center; margin-bottom: 48px; } header p { max-width: 44em; margin: 14px 0 24px; }
+main { padding: 8px var(--edge) 72px; }
+h1, h2 { font-family: Display, system-ui, sans-serif; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; text-wrap: balance; } h1 { font-size: clamp(34px, 5vw, 56px); margin: 0; } h2 { font-size: 28px; margin: 44px 0 14px; }
+.muted, small { color: #545870; } a { color: inherit; }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; }
+.pick { display: flex; gap: 12px; padding: 16px; border-radius: 8px; background: var(--soft); box-shadow: 0 5px 0 #c9cee6; cursor: pointer; transition: translate .15s, box-shadow .15s, background-color .15s; }
+.pick:hover { translate: 0 -2px; box-shadow: 0 7px 0 #c9cee6; }
+.pick input { width: 20px; height: 20px; margin: 3px 0 0; flex: none; accent-color: var(--ink); }
+.pick:has(input:checked) { background: var(--blue); color: #fff; translate: 0 3px; box-shadow: 0 2px 0 #0f1f9e; } .pick:has(input:checked) :is(small, code) { color: #d5daff; } .pick:has(input:checked) input { accent-color: var(--lime); }
+code { font-size: 13px; color: #545870; }
+pre { background: var(--ink); color: #fff; border-radius: 8px; padding: 20px; overflow-x: auto; font-size: 14px; margin: 0 0 16px; }
+.row { display: flex; gap: 8px 12px; flex-wrap: wrap; align-items: center; }
+button, input[type=text] { font: inherit; padding: 10px 18px; border-radius: 6px; border: 0; background: #fff; color: var(--ink); min-height: 44px; }
+button { cursor: pointer; font-weight: 600; background: var(--lime); box-shadow: 0 5px 0 #a5c91c; } button:active { translate: 0 4px; box-shadow: 0 1px 0 #a5c91c; } #note { min-height: 1.5em; }
+:focus-visible, .pick:has(:focus-visible) { outline: 3px solid var(--blue); outline-offset: 3px; } header :focus-visible { outline-color: var(--lime); }
+ol li { margin: 4px 0; } @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style></head><body>
-<p><a href="../">Business Hub</a> · <a href="../demo/">See the demo</a></p>
+<header><nav><a href="../"><img src="../brand/logo-dark.svg" alt="Business Hub"></a><a href="../demo/">See the demo</a></nav>
 <h1>Choose your modules</h1>
-<p class="muted">Every hub has Today, People, Access and Setup. Tick what else your business needs. A module that needs another one ticks it too. This page writes the settings file; nothing is sent anywhere.</p>
-<div class="row"><label for="title">Name of your hub</label> <input type="text" id="title" value="Business Hub"></div>
+<p>Every hub has Today, People, Access and Setup. Tick what else your business needs. A module that needs another one ticks it too. This page writes the settings file; nothing is sent anywhere.</p>
+<div class="row"><label for="title">Name of your hub</label> <input type="text" id="title" value="Business Hub"></div></header><main>
 <h2>Modules</h2>
-${modules.map((m) => row('module', m)).join('\n')}
+<div class="picks">${modules.map((m) => row('module', m)).join('\n')}</div>
 <h2>Connectors</h2>
 <p class="muted">Where the money comes from. Pick none to type it by hand.</p>
-${connectors.map((m) => row('connector', m)).join('\n')}
+<div class="picks">${connectors.map((m) => row('connector', m)).join('\n')}</div>
 <h2>Your hub.config.js</h2>
 <pre id="out"></pre>
 <div class="row"><button type="button" id="copy">Copy</button> <span id="note" class="muted" aria-live="polite"></span></div>
@@ -57,7 +67,7 @@ ${connectors.map((m) => row('connector', m)).join('\n')}
 <li>Make a private repo for your business and put this file in it as <code>hub.config.js</code>.</li>
 <li>From this library: <code>node copy-to.mjs &lt;your repo&gt;</code>.</li>
 <li>Follow the README: the database, the login and the first deploy.</li>
-</ol>
+</ol></main>
 <script>
 const boxes = [...document.querySelectorAll('input[type=checkbox]')];
 // Picks made on the first page of the site come in the address: #financials,crm

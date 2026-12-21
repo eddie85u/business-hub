@@ -1,0 +1,29 @@
+/* The look of the public demo: this project's own brand (blue, white and lime). A business makes its own from themes/plain. */
+@font-face { font-family: 'Funnel Display'; src: url(fonts/display.woff2) format('woff2'); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: 'Funnel Sans'; src: url(fonts/text.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
+:root {
+  color-scheme: light;
+  --canvas: #F3F4FB; --surface: #E9EBF6; --ink: #0B0D1F; --muted: #545870; --accent: #1B35F5; --border: #D3D6E6; --card: #fff;
+  --good: #DDF3E6; --warn: #FFF0C2; --bad: #FBDDD8; --bad-ink: #98230F; --cost: #D06A1C; --rev: #13805A; --blue: #1B35F5; --amber: #E0A100; --red: #D23A22; --warn-ink: #7A5200; --lift: 0 2px 0 #D3D6E6;
+  --good-soft: #EFF9F3; --warn-soft: #FFF8E1; --bad-soft: #FDEFEC; --quiet: #B3B8CF; --line: #868BA6; --grid: #E2E5F2; --axis: #A2A7C0;
+  --accent-soft: #AAB4FF; --focus: #6F80FF; --s-rev: #1B35F5; --s-cost: #D06A1C; --s-ebitda: #7A3FC4; --s-margin: #0A8FA6; --veil: rgb(11 13 31 / .6); --shade: rgb(11 13 31 / .16); --hover: rgb(27 53 245 / .07);
+  --font: 'Funnel Sans', system-ui, sans-serif; --title: 'Funnel Display', system-ui, sans-serif;
+}
+/* The blue top bar and the raised buttons of the web page. `html` in front, since core/base.css loads after this file. */
+html :is(h1, h2) { font-weight: 600; letter-spacing: -.015em; }
+html .stat strong { font-weight: 600; letter-spacing: -.01em; }
+html body > header { background: var(--accent); border-bottom: 0; color: #fff; }
+html body > header :is(#who, #nav a) { color: #D5DAFF; }
+html body > header #nav a:is(:hover, [aria-current]) { color: #fff; }
+html body > header #nav a[aria-current] { border-color: #D8FF3E; }
+html body > header :is(button:not(.primary), select, a.button) { color: var(--ink); }
+html body > header :focus-visible { outline-color: #D8FF3E; }
+html button.primary { box-shadow: 0 3px 0 #0F1F9E; }
+html button.primary:active { transform: translateY(3px); box-shadow: none; }
+html body > .demo { background: #D8FF3E; color: var(--ink); }
+html body > header #nav > :not(a) { color: #D5DAFF; }
+html .side > header #nav a:hover { background: #1226C4; }
+html .side > header #nav a[aria-current] { background: #fff; color: var(--accent); box-shadow: none; }
+/* While someone arranges the menu, it is a white panel again. */
+html .editing > header { background: var(--card); color: var(--ink); }
+html .editing > header :is(#who, #nav a, #nav > :not(a), #nav a:hover, #nav a[aria-current]) { color: var(--ink); }

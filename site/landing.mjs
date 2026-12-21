@@ -39,11 +39,13 @@ const RECORDS = [
 export async function buildLanding(out) {
   const modules = await load('modules', 'server.js');
   const title = (name) => modules.find((m) => m.name === name)?.title ?? name;
+  // The pieces that lift off each screen, and where they sit on it (site/pops.json, cut by the same run as the screens)
+  const pops = JSON.parse(readFileSync(here('pops.json'), 'utf8'));
   const fill = {
     REPO, HOME, COUNT: modules.length, LEANING: count(modules.filter((m) => m.needs.length).length),
     DATA: JSON.stringify(modules.map(({ name, title: t, needs }) => ({ name, title: t, needs }))).replace(/</g, '\\u003c'),
-    MODULES: modules.map((m) => `<li><button type="button" id="m-${esc(m.name)}" aria-pressed="false"><b>${esc(m.title)}</b><span>${esc(m.adds)}</span>${m.needs.length ? `<small>Builds on ${m.needs.map((n) => esc(title(n))).join(', ')}</small>` : ''}</button></li>`).join('\n'),
-    SHOTS: SHOTS.map(([f, h, p, alt]) => `<article><div class="say"><h3>${h}</h3><p>${p}</p></div><div class="shot"><img src="landing/${f}-1600.webp" srcset="landing/${f}-800.webp 800w, landing/${f}-1600.webp 1600w" sizes="(max-width: 899px) 92vw, 62vw" width="1600" height="1000" loading="lazy" decoding="async" alt="${esc(alt)}"></div></article>`).join('\n'),
+    MODULES: modules.map((m) => `<li><button type="button" data-lean="12" id="m-${esc(m.name)}" aria-pressed="false"><b>${esc(m.title)}</b><span>${esc(m.adds)}</span>${m.needs.length ? `<small>Builds on ${m.needs.map((n) => esc(title(n))).join(', ')}</small>` : ''}</button></li>`).join('\n'),
+    SHOTS: SHOTS.map(([f, h, p, alt]) => `<article><div class="say"><h3>${h}</h3><p>${p}</p></div><div class="shot"><div class="slab"><img src="landing/${f}-1600.webp" srcset="landing/${f}-800.webp 800w, landing/${f}-1600.webp 1600w" sizes="(max-width: 899px) 92vw, 62vw" width="1600" height="1000" loading="lazy" decoding="async" alt="${esc(alt)}">${(pops[f] ?? []).map(([n, x, y, w, z]) => `<img class="pop" src="landing/${n}.webp" alt="" loading="lazy" style="left:${x}%;top:${y}%;width:${w}%;--z:${z}px">`).join('')}</div></div></article>`).join('\n'),
     FITS: FITS(modules.length).map(([who, why, n, take]) => `<li><h3>${who}</h3><p>${why}</p><div class="fit"><span class="cells" aria-hidden="true">${modules.map((_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</span><b>${take}</b></div></li>`).join('\n'),
     STEPS: STEPS.map(([h, p, code]) => `<li><h3>${h}</h3><p>${p}</p><code>${esc(code)}</code></li>`).join('\n'),
     ROLES: ROLES.map(([id, name]) => `<label><input type="radio" name="role" id="r-${id}" value="${id}"${id === 'lead' ? ' checked' : ''}><span>${name}</span></label>`).join(''),

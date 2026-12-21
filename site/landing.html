@@ -28,7 +28,7 @@ if (/^#[a-z-]+(\/|$)/.test(location.hash) && !/^#(top|main|modules|inside|start|
 </head>
 <body>
 <a class="skip" href="#main">Skip to the page</a>
-<header>
+<header class="top">
   <a class="logo" href="#top" aria-label="Business Hub, top of the page"><img src="brand/logo-dark.svg" alt="" width="196" height="32"></a>
   <nav aria-label="Main"><a href="#modules">Modules</a><a href="#privacy">Privacy</a><a href="{{REPO}}">GitHub</a><a class="go" href="demo/">Live demo</a></nav>
 </header>
@@ -75,7 +75,7 @@ if (/^#[a-z-]+(\/|$)/.test(location.hash) && !/^#(top|main|modules|inside|start|
 {{MODULES}}
     </ul>
     <aside>
-      <svg id="mini" viewBox="0 0 6 6" aria-hidden="true"></svg>
+      <div class="toy" aria-hidden="true"><canvas id="build3d"></canvas><svg id="mini" viewBox="0 0 6 6"></svg></div>
       <p id="tally" aria-live="polite">Pick a module to start.</p>
       <a class="btn" id="carry" href="choose/">Write my settings file</a>
     </aside>
@@ -110,9 +110,9 @@ if (/^#[a-z-]+(\/|$)/.test(location.hash) && !/^#(top|main|modules|inside|start|
   <h2>Try it with an invented company</h2>
   <p class="lead">It runs entirely in your browser. Change anything: nothing is sent, and you can start over.</p>
   <ul>
-    <li><a href="demo/"><b>The full hub</b><span>All {{COUNT}} modules, seen as an owner, a lead, a member or the public.</span></a></li>
-    <li><a href="starter/"><b>The small one</b><span>Only money and deals. Enough for almost any business that invoices.</span></a></li>
-    <li><a href="choose/"><b>Choose your modules</b><span>Tick what you need and copy your settings file.</span></a></li>
+    <li><a data-lean="9" href="demo/"><b>The full hub</b><span>All {{COUNT}} modules, seen as an owner, a lead, a member or the public.</span></a></li>
+    <li><a data-lean="12" href="starter/"><b>The small one</b><span>Only money and deals. Enough for almost any business that invoices.</span></a></li>
+    <li><a data-lean="12" href="choose/"><b>Choose your modules</b><span>Tick what you need and copy your settings file.</span></a></li>
   </ul>
 </section>
 </main>
