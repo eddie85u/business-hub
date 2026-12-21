@@ -17,15 +17,15 @@ export async function load(folder, file) {
   return out;
 }
 
-export async function buildChoose(out, { picked = [] } = {}) {
+// `head`: the lines a public site puts in the head of the page (see site/head.mjs). Without them the page has only its title.
+export async function buildChoose(out, { picked = [], head = '<title>Business Hub: choose your modules</title>\n<link rel="icon" href="../brand/favicon.svg">' } = {}) {
   const modules = await load('modules', 'server.js');
   const connectors = await load('connectors', 'connector.js');
   const row = (kind, m) => `<label class="pick"><input type="checkbox" name="${kind}" value="${esc(m.name)}"${picked.includes(m.name) ? ' checked' : ''}${m.needs.length ? ` data-needs="${esc(m.needs.join(' '))}"` : ''}>
   <span><b>${esc(m.title)}</b> <code>${esc(m.name)}</code><br>${esc(m.adds)}${m.needs.length ? `<br><small>Needs: ${m.needs.map(esc).join(', ')}</small>` : ''}</span></label>`;
   const html = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Business Hub: choose your modules</title>
-<link rel="icon" href="../brand/favicon.svg">
+${head}
 <style>
 @font-face { font-family: Display; src: url(../landing/display.woff2) format('woff2'); font-weight: 400 800; font-display: swap; }
 @font-face { font-family: Text; src: url(../landing/text.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }

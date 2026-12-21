@@ -3,19 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Business Hub</title>
-<meta name="description" content="One private place to see your clients, your work and your money, and what to decide next. A core plus {{COUNT}} modules: take only what your business needs.">
+{{HEAD}}
 <meta name="theme-color" content="#2843c4">
-<link rel="canonical" href="{{HOME}}">
-<meta property="og:type" content="website">
-<meta property="og:url" content="{{HOME}}">
-<meta property="og:title" content="Business Hub">
-<meta property="og:description" content="One private place to run the business. A core plus the modules you need.">
-<meta property="og:image" content="{{HOME}}brand/social.png">
-<meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="brand/favicon.svg" type="image/svg+xml">
-<link rel="icon" href="brand/icon-32.png" sizes="32x32">
-<link rel="apple-touch-icon" href="brand/icon-180.png">
 <link rel="preload" href="landing/display.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="landing/text.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -28,7 +17,7 @@ if (/^#[a-z-]+(\/|$)/.test(location.hash) && !/^#(top|main|modules|inside|start|
 </head>
 <body>
 <a class="skip" href="#main">Skip to the page</a>
-<header class="top">
+<header>
   <a class="logo" href="#top" aria-label="Business Hub, top of the page"><img src="brand/logo-dark.svg" alt="" width="207" height="32"></a>
   <nav aria-label="Main"><a href="#modules">Modules</a><a href="#privacy">Privacy</a><a href="{{REPO}}">GitHub</a><a class="go" href="demo/">Live demo</a></nav>
 </header>
@@ -118,7 +107,7 @@ if (/^#[a-z-]+(\/|$)/.test(location.hash) && !/^#(top|main|modules|inside|start|
 </main>
 <footer class="band">
   <img src="brand/logo-dark.svg" alt="Business Hub" width="207" height="32" loading="lazy">
-  <p>The code is public to read on <a href="{{REPO}}">GitHub</a>. It has no license yet, so please ask before using it.</p>
+  <p>The code is public to read on <a href="{{REPO}}">GitHub</a>. It has no license yet, so please ask before using it.<br>This site sets no cookies and has no trackers. What you change in a demo stays in your browser.</p>
 </footer>
 <script type="application/json" id="data">{{DATA}}</script>
 <script type="module" src="landing/landing.js"></script>

@@ -3,9 +3,8 @@
 import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { esc, load } from '../demo/choose.mjs';
+import { buildExtras, head, HOME, REPO } from './head.mjs';
 
-const REPO = 'https://github.com/eddie85u/business-hub';
-const HOME = 'https://eddie85u.github.io/business-hub/';
 const here = (f) => new URL(`./${f}`, import.meta.url);
 const count = (n) => ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'][n] ?? String(n);
 
@@ -44,14 +43,14 @@ export async function buildLanding(out) {
   // The pieces that lift off each screen, and where they sit on it (site/pops.json, cut by the same run as the screens)
   const pops = JSON.parse(readFileSync(here('pops.json'), 'utf8'));
   const fill = {
-    REPO, HOME, COUNT: modules.length, LEANING: count(modules.filter((m) => m.needs.length).length),
+    REPO, HOME, HEAD: head('home', { count: modules.length }), COUNT: modules.length, LEANING: count(modules.filter((m) => m.needs.length).length),
     DATA: JSON.stringify(modules.map(({ name, title: t, needs }) => ({ name, title: t, needs }))).replace(/</g, '\\u003c'),
     MODULES: modules.map((m) => `<li><button type="button" data-lean="12" id="m-${esc(m.name)}" aria-pressed="false"><b>${esc(m.title)}</b><span>${esc(m.adds)}</span>${m.needs.length ? `<small>Builds on ${m.needs.map((n) => esc(title(n))).join(', ')}</small>` : ''}</button></li>`).join('\n'),
     SHOTS: SHOTS.map(([f, h, p, alt]) => `<article><div class="say"><h3>${h}</h3><p>${p}</p></div><div class="shot"><div class="slab"><picture><source media="(prefers-color-scheme: dark)" srcset="landing/${f}-dark-800.webp 800w, landing/${f}-dark-1600.webp 1600w" sizes="${SIZES}"><img src="landing/${f}-1600.webp" srcset="landing/${f}-800.webp 800w, landing/${f}-1600.webp 1600w" sizes="${SIZES}" width="1600" height="1000" loading="lazy" decoding="async" alt="${esc(alt)}"></picture>${(pops[f] ?? []).map(([n, x, y, w, z]) => `<picture class="pop" style="left:${x}%;top:${y}%;width:${w}%;--z:${z}px"><source media="(prefers-color-scheme: dark)" srcset="landing/${n.replace('-pop', '-dark-pop')}.webp"><img src="landing/${n}.webp" alt="" loading="lazy"></picture>`).join('')}</div></div></article>`).join('\n'),
     FITS: FITS(modules.length).map(([who, why, n, take]) => `<li><h3>${who}</h3><p>${why}</p><div class="fit"><span class="cells" aria-hidden="true">${modules.map((_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</span><b>${take}</b></div></li>`).join('\n'),
     STEPS: STEPS.map(([h, p, code]) => `<li><h3>${h}</h3><p>${p}</p><code>${esc(code)}</code></li>`).join('\n'),
     ROLES: ROLES.map(([id, name]) => `<label><input type="radio" name="role" id="r-${id}" value="${id}"${id === 'lead' ? ' checked' : ''}><span>${name}</span></label>`).join(''),
-    RECORDS: RECORDS.map(([name, who]) => `<li data-who="${who}"><span>${name}</span><b></b></li>`).join('\n'),
+    RECORDS: RECORDS.map(([name, who]) => { const yes = who.split(' ').includes('lead'); return `<li data-who="${who}"${yes ? '' : ' class="no"'}><span>${name}</span><b>${yes ? 'Opens' : 'Closed'}</b></li>`; }).join('\n'),
     CSS: readFileSync(here('landing.css'), 'utf8').trim(),
   };
   const html = readFileSync(here('landing.html'), 'utf8').replace(/\{\{([A-Z]+)\}\}/g, (all, k) => { if (!(k in fill)) throw new Error(`landing.html asks for ${all}`); return fill[k]; });
@@ -59,5 +58,7 @@ export async function buildLanding(out) {
   writeFileSync(join(out, 'index.html'), html);
   for (const f of readdirSync(here(''))) if (/\.(webp|woff2|js|txt)$/.test(f)) cpSync(here(f), join(out, 'landing', f));
   // Of the brand folder only the pictures go out: the palette's own files stay in the repo
-  cpSync(new URL('../brand', import.meta.url), join(out, 'brand'), { recursive: true, filter: (f) => !/\.(md|mjs|json)$/.test(f) });
+  cpSync(new URL('../brand', import.meta.url), join(out, 'brand'), { recursive: true, filter: (f) => !/\.(md|mjs|json|ico)$/.test(f) });
+  cpSync(new URL('../brand/favicon.ico', import.meta.url), join(out, 'favicon.ico'));
+  buildExtras(out, { count: modules.length });
 }

@@ -9,7 +9,7 @@ node brand/palette.mjs        # writes it into the web page, its 3D scene, the p
 npm run site                  # builds
 ```
 
-`node brand/palette.mjs other.json` puts in another whole palette. After a change of the lead or accent colour, make the pictures again: the screens (`node site/shots.mjs <folder with playwright-core and sharp>`), the PNG icons, `social.png` and `docs/dashboard.png`.
+`node brand/palette.mjs other.json` puts in another whole palette. After a change of the lead or accent colour, make the pictures again: the screens, light and dark (`node site/shots.mjs <folder with playwright-core and sharp>`), the link previews and the small icons (`node brand/share.mjs <same folder>`: `share-*.jpg`, `icon-96.png`, `icon-maskable-512.png`, `favicon.ico`), the other PNG icons and `docs/dashboard.png` with `docs/dashboard-dark.png`. The page for a wrong address and the web manifest read `palette.json` at each build.
 
 ## The six to remember
 
