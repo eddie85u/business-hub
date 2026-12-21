@@ -34,6 +34,8 @@ const SUN = unit([-.52, .5, 1.2]);
 const TONE = { floor: '#2843c4', under: '#1d37b3', low: [0.5, 0.56, 0.86], high: [0.92, 0.93, 0.98], rim: [0.537, 0.596, 0.875], glow: [0.919, 1, 0.466], lamp: [0.202, 0.22, 0.103], grid: [0.121, 0.129, 0.134], hand: [0.09, 0.1, 0.08], wave: [0.414, 0.45, 0.21], side1: '#b6bfeb', side2: '#7e8edc', core1: '#a9ba51', core2: '#7f8e39' };
 /* palette:end */
 const tone = (name) => { const c = TONE[name], n = typeof c === 'string' ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255) : c; return `vec3(${n.map((x) => x.toFixed(4)).join(', ')})`; };
+// How many samples a soft shadow takes. Fewer show as dots in the shadow of what floats high; more cost time on every pixel.
+const TAPS = Number(new URLSearchParams(globalThis.location?.search).get('taps')) || 20;
 const SIZE = 22; // numbers per shape: centre 3, half size 3, round edge 2, turn 4, colour 3 and own light 1, name 1 and how visible 1, how narrow the top is 2, what it is 1, how high above the floor it floats 1
 
 const SHAPE = `#version 300 es
@@ -67,7 +69,7 @@ float lit(vec3 p, float a) {
   for (int i = 0; i < 5; i++) { float d = texture(uDeep, s.xy + ring(i, 5, a) * uSoft.x).r; if (d < s.z - .0022) { deep += d; hits += 1.; } }
   if (hits < .5) return 1.;
   float wide = clamp((s.z - deep / hits) * uSoft.y, uSoft.z, uSoft.x), sum = 0.;
-  for (int i = 0; i < uTaps; i++) sum += texture(uShade, vec3(s.xy + ring(i, uTaps, a) * wide, s.z - .0016));
+  for (int i = 0; i < uTaps && i < 32; i++) sum += texture(uShade, vec3(s.xy + ring(i, uTaps, a) * wide, s.z - .0016));
   return sum / float(uTaps);
 }
 // The soft shade where two things meet. A picture of the heights, taken from straight above and blurred, says how much higher
@@ -196,8 +198,9 @@ export function engine(canvas, look = LOOKS.duo) {
       const o = n++ * SIZE; data.set(at, o); data.set(half, o + 3); data[o + 6] = edge[0]; data[o + 7] = edge[1]; data.set(q, o + 8); data.set(color, o + 12);
       data[o + 15] = own; data[o + 16] = tag; data[o + 17] = seen; data[o + 18] = narrow ? narrow[0] : 1; data[o + 19] = narrow ? narrow[1] : 1; data[o + 20] = kind; data[o + 21] = aloft;
     },
-    // `fine` from 1 down to 0 takes fewer samples for the soft shadows, on a slow device.
-    draw(cam, { flat = 0, glow = 1, core = [0, 0, 1], hand = null, handOn = 0, waves = [], reach = 9, grid = 1, fine = 1 }) {
+    // `fine` from 1 down to 0 takes fewer samples for the soft shadows, on a slow device. `close` from 1 down to 0 takes away
+    // the shade where two things meet: blocks that grow into one wall have no such shade between them.
+    draw(cam, { flat = 0, glow = 1, core = [0, 0, 1], hand = null, handOn = 0, waves = [], reach = 9, grid = 1, fine = 1, close = 1 }) {
       const see = sunSee(reach), above = new Float32Array([1 / reach, 0, 0, 0, 0, 1 / reach, 0, 0, 0, 0, -1 / 8, 0, 0, 0, 7 / 8, 1]);
       gl.bindBuffer(gl.ARRAY_BUFFER, each); gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, n * SIZE), gl.DYNAMIC_DRAW);
       gl.useProgram(dark.p); gl.bindVertexArray(vao);
@@ -217,7 +220,7 @@ export function engine(canvas, look = LOOKS.duo) {
         gl.uniform1i(g.u('uShade'), 0); gl.uniform1i(g.u('uDeep'), 2); gl.uniform1i(g.u('uTop'), 3);
         // How far to look for what casts a shadow, how fast its edge widens, its narrowest edge, and the size of the picture from above
         gl.uniform4f(g.u('uSoft'), .2 * (look.soft ?? 1) / reach, .85 * (look.soft ?? 1) / reach, .9 / DEPTH, .5 / reach);
-        gl.uniform1i(g.u('uTaps'), fine > .5 ? 12 : 6); gl.uniform1f(g.u('uBlur'), Math.log2(28 / reach)); gl.uniform4f(g.u('uMood'), top ? (look.near ?? .8) * (1 - flat) : 0, look.rim ?? .2, look.bevel ?? .1, look.plain ?? 0);
+        gl.uniform1i(g.u('uTaps'), fine > .5 ? TAPS : 6); gl.uniform1f(g.u('uBlur'), Math.log2(28 / reach)); gl.uniform4f(g.u('uMood'), top ? (look.near ?? .8) * (1 - flat) * close : 0, look.rim ?? .2, look.bevel ?? .1, look.plain ?? 0);
         if (g === paint) { gl.uniform1i(g.u('uTags'), 1); gl.uniform4fv(g.u('uLook'), [...look.block, ...look.toy]); gl.uniform3fv(g.u('uName'), hex(look.name ?? '#1e2026')); gl.bindVertexArray(vao); gl.drawElementsInstanced(gl.TRIANGLES, index.length, gl.UNSIGNED_SHORT, 0, n); }
         else { gl.uniform1f(g.u('uGrid'), grid); gl.bindVertexArray(plane); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
       }

@@ -16,6 +16,8 @@ const SHOTS = [
   ['deals', 'What you may win next', 'Your own stages, and every deal with its next step. The forecast counts each one by its chance to win.', 'Deals: a board with a column for each stage'],
   ['month-end', 'What to invoice, what to pay', 'Worked out from the contracts, the start dates and the hours. Tick each line as it goes out.', 'Month end: what to invoice and what to pay, with the lines already done'],
 ];
+// Each screen comes in a light and a dark version (site/shots.mjs takes both), and the device picks.
+const SIZES = '(max-width: 560px) 160vw, (max-width: 899px) 92vw, 62vw';
 const FITS = (n) => [
   ['Services firms with monthly clients', 'Accounting, staffing, agencies, consultancies, IT support.', n, 'Every module'],
   ['Almost any business that invoices', 'What comes in, what goes out, cash by week, margin and open deals.', 2, 'Financials, Clients and deals'],
@@ -45,7 +47,7 @@ export async function buildLanding(out) {
     REPO, HOME, COUNT: modules.length, LEANING: count(modules.filter((m) => m.needs.length).length),
     DATA: JSON.stringify(modules.map(({ name, title: t, needs }) => ({ name, title: t, needs }))).replace(/</g, '\\u003c'),
     MODULES: modules.map((m) => `<li><button type="button" data-lean="12" id="m-${esc(m.name)}" aria-pressed="false"><b>${esc(m.title)}</b><span>${esc(m.adds)}</span>${m.needs.length ? `<small>Builds on ${m.needs.map((n) => esc(title(n))).join(', ')}</small>` : ''}</button></li>`).join('\n'),
-    SHOTS: SHOTS.map(([f, h, p, alt]) => `<article><div class="say"><h3>${h}</h3><p>${p}</p></div><div class="shot"><div class="slab"><img src="landing/${f}-1600.webp" srcset="landing/${f}-800.webp 800w, landing/${f}-1600.webp 1600w" sizes="(max-width: 899px) 92vw, 62vw" width="1600" height="1000" loading="lazy" decoding="async" alt="${esc(alt)}">${(pops[f] ?? []).map(([n, x, y, w, z]) => `<img class="pop" src="landing/${n}.webp" alt="" loading="lazy" style="left:${x}%;top:${y}%;width:${w}%;--z:${z}px">`).join('')}</div></div></article>`).join('\n'),
+    SHOTS: SHOTS.map(([f, h, p, alt]) => `<article><div class="say"><h3>${h}</h3><p>${p}</p></div><div class="shot"><div class="slab"><picture><source media="(prefers-color-scheme: dark)" srcset="landing/${f}-dark-800.webp 800w, landing/${f}-dark-1600.webp 1600w" sizes="${SIZES}"><img src="landing/${f}-1600.webp" srcset="landing/${f}-800.webp 800w, landing/${f}-1600.webp 1600w" sizes="${SIZES}" width="1600" height="1000" loading="lazy" decoding="async" alt="${esc(alt)}"></picture>${(pops[f] ?? []).map(([n, x, y, w, z]) => `<picture class="pop" style="left:${x}%;top:${y}%;width:${w}%;--z:${z}px"><source media="(prefers-color-scheme: dark)" srcset="landing/${n.replace('-pop', '-dark-pop')}.webp"><img src="landing/${n}.webp" alt="" loading="lazy"></picture>`).join('')}</div></div></article>`).join('\n'),
     FITS: FITS(modules.length).map(([who, why, n, take]) => `<li><h3>${who}</h3><p>${why}</p><div class="fit"><span class="cells" aria-hidden="true">${modules.map((_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</span><b>${take}</b></div></li>`).join('\n'),
     STEPS: STEPS.map(([h, p, code]) => `<li><h3>${h}</h3><p>${p}</p><code>${esc(code)}</code></li>`).join('\n'),
     ROLES: ROLES.map(([id, name]) => `<label><input type="radio" name="role" id="r-${id}" value="${id}"${id === 'lead' ? ' checked' : ''}><span>${name}</span></label>`).join(''),

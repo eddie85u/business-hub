@@ -1,5 +1,5 @@
-// node site/shots.mjs <playwright-core folder>: takes the page's screens again from dist/site/demo, and cuts the pieces that
-// lift off them. Run it by hand when the hub's screens change; it needs Chrome and `playwright-core` and `sharp`, which this repo does not install.
+// node site/shots.mjs <playwright-core folder>: takes the page's screens again from dist/site/demo, in the light and in the dark
+// version (`home-1600.webp` and `home-dark-1600.webp`), and cuts the pieces that lift off them. Run it by hand when the hub's screens change; it needs Chrome and `playwright-core` and `sharp`, which this repo does not install.
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile, rm, writeFile } from 'node:fs/promises';
@@ -18,20 +18,22 @@ const PIECES = {
   'month-end': [['.stat', 1, 60], ['.stat', 3, 40]],
 };
 const browser = await chromium.launch({ channel: 'chrome' }), found = {};
-await Promise.all(Object.entries(PIECES).map(async ([name, pieces]) => {
+const file = (f) => new URL(here(f)).pathname.replace(/^\/(\w:)/, '$1');
+for (const dark of [false, true]) await Promise.all(Object.entries(PIECES).map(async ([key, pieces]) => {
+  const name = dark ? `${key}-dark` : key;
   for (const old of [0, 1, 2]) await rm(here(`${name}-pop${old}.webp`), { force: true });
-  const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: D });
-  await page.goto(`http://127.0.0.1:${server.address().port}/demo/#${name}`); await page.waitForFunction(() => document.querySelector('#nav a'));
+  const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: D, colorScheme: dark ? 'dark' : 'light' });
+  await page.goto(`http://127.0.0.1:${server.address().port}/demo/#${key}`); await page.waitForFunction(() => document.querySelector('#nav a'));
   await page.addStyleTag({ content: '.demo{display:none!important}' }); await page.waitForTimeout(1500);
   const shot = await page.screenshot();
-  for (const w of [1600, 800]) await sharp(shot).resize(w).webp({ quality: w > 900 ? 78 : 74 }).toFile(new URL(here(`${name}-${w}.webp`)).pathname.replace(/^\/(\w:)/, '$1'));
-  found[name] = [];
+  for (const w of [1600, 800]) await sharp(shot).resize(w).webp({ quality: w > 900 ? 78 : 74 }).toFile(file(`${name}-${w}.webp`));
+  if (!dark) found[key] = [];
   for (const [i, [css, nth, z]] of pieces.entries()) {
     const b = await page.locator(css).nth(nth).boundingBox().catch(() => null);
     if (!b || b.x < 0 || b.y < 0 || b.x + b.width > W || b.y + b.height > H || b.width < 40) { console.log(`${name}: piece ${i} is not whole on the screen, left out`); continue; }
     const at = { left: Math.round(b.x * D), top: Math.round(b.y * D), width: Math.round(b.width * D), height: Math.round(b.height * D) };
-    await sharp(shot).extract(at).webp({ quality: 84 }).toFile(new URL(here(`${name}-pop${i}.webp`)).pathname.replace(/^\/(\w:)/, '$1'));
-    found[name].push([`${name}-pop${i}`, ...[b.x / W, b.y / H, b.width / W].map((v) => Number((v * 100).toFixed(2))), z]);
+    await sharp(shot).extract(at).webp({ quality: 84 }).toFile(file(`${name}-pop${i}.webp`));
+    if (!dark) found[key].push([`${key}-pop${i}`, ...[b.x / W, b.y / H, b.width / W].map((v) => Number((v * 100).toFixed(2))), z]);
   }
 }));
 await writeFile(here('pops.json'), `${JSON.stringify(found, null, 1)}\n`);

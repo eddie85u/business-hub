@@ -79,7 +79,7 @@ function module(scene, b, at, half, q, i, t, { tag = 1, grown = 1, edge = .1, ki
   const round = edge * (LOOK.round ?? 1);
   const aloft = at[2] - half[2];
   scene.put(at, half, [Math.min(round, half[0], half[1]), Math.min(round * .5, half[2])], q, C.body, 0, i, tag, null, kind, aloft);
-  if (grown < .02) return;
+  if (grown < .14) return; // smaller than this it is a speck, not a thing
   // What stands on it keeps behind the name, in the middle of the room that is left.
   const s = grown * BIG, back = .03 - STRIP / 2;
   for (const p of (ON[b.name] ?? ON.financials)(t)) scene.put(add(at, spin(q, [p.at[0] * s, back + p.at[1] * s, half[2] + p.at[2] * s - .008])), p.half.map((v) => v * s), p.edge.map((v) => v * s * (LOOK.round ?? 1)), both(q, p.q), p.color, p.color === C.lime ? .16 : 0, 0, 0, p.narrow, 1, aloft);
@@ -91,8 +91,9 @@ function heart(scene, at, half, edge, own, pages = 1) {
 }
 /** For the pictures of the whole set, and to try another version of what stands on a module. */
 export const set = { ON, C, box, can, disc, ball, pill, arc, lean, star, module, names, heart };
-// Frames that take too long take fewer samples for the soft shadows, then make the picture a little coarser, so the motion stays smooth on any phone or laptop.
-function pace() { let sum = 0, n = 0, share = 1, rich = 1; return { get share() { return share; }, get fine() { return rich; }, tick(ms) { if (ms > 200) return false; sum += ms; if (++n < 45) return false; const slow = sum / n > 25 && share > .5; sum = n = 0; if (slow && rich) { rich = 0; return false; } if (slow) share *= .8; return slow; } }; }
+// Frames that take too long take fewer samples for the soft shadows, then make the picture a little coarser, step by step and never
+// under half its size, so the motion stays smooth on any phone or laptop.
+function pace() { let sum = 0, n = 0, share = 1, rich = 1; return { get share() { return share; }, get fine() { return rich; }, tick(ms) { if (ms > 200) return false; sum += ms; if (++n < 45) return false; const slow = sum / n > 25 && share > .5; sum = n = 0; if (slow && rich) { rich = 0; return false; } if (slow) share = Math.max(.5, share * .8); return slow; } }; }
 const swell = (waves, x, y) => { let up = 0; for (const w of waves) { const r = Math.hypot(x - w.x, y - w.y) - w.age * 6.5; up += .5 * w.on * Math.exp(-r * r * 1.4); } return up; };
 const aging = (waves, dt) => { for (const w of waves) { w.age += dt; w.on = Math.exp(-w.age * 1.5); } while (waves.length && waves[0].age > 3) waves.shift(); };
 
@@ -143,7 +144,7 @@ export function hub(stage, modules, places, ARMS) {
     const r = canvas.getBoundingClientRect(); W = r.width; H = r.height; narrow = W < 900;
     // The room the floating blocks have: beside the first text, or under it on a phone, and inside the screen.
     const u = narrow ? Math.min(W / 11.5, H / 17) : Math.min(W / 19, H / 11.7), x = narrow ? W / 2 : W * .735, y = H * (narrow ? .77 : .61), text = stage.querySelector('.hero > div');
-    spread(narrow ? 1.7 - x / u : -3.5, (W - x) / u - 1.9, narrow ? 1.7 - (y - text.offsetTop - text.offsetHeight) / u : 1.4 - y / u, (H - y) / u - 2.4);
+    spread(narrow ? 1.7 - x / u : Math.max(-5.2, Math.min(-3.5, (text.offsetLeft + text.offsetWidth - x) / u + 2.4)), (W - x) / u - 1.9, narrow ? 1.7 - (y - text.offsetTop - text.offsetHeight) / u : 1.4 - y / u, (H - y) / u - (narrow ? 2.4 : 2.75));
     scene.size(W, H, Math.min(devicePixelRatio || 1, narrow ? 2 : 1.75) * speed.share);
     // Where each text rests on the screen: in the middle, or low on a phone.
     acts = [...stage.querySelectorAll('.act')].map((a, i) => (i ? (narrow ? a.offsetTop + a.offsetHeight - innerHeight : a.offsetTop + a.offsetHeight / 2 - innerHeight / 2) : 0));
@@ -157,7 +158,9 @@ export function hub(stage, modules, places, ARMS) {
     if (!calm) { t += dt; open += (1 - open) * (1 - Math.exp(-dt * 2.6)); }
     aging(waves, dt);
     const k = 1 - Math.exp(-dt * 5); mx += (tx - mx) * k; my += (ty - my) * k;
-    const climb = ease(2.08, 2.8, p), grow = old ? 0 : ease(2.08, 2.76, p), focus = ease(.25, .9, p) * (1 - ease(1.0, 1.4, p)), flat = ease(old ? 2.45 : 2.6, 2.86, p), over = ease(1.3, 1.9, p);
+    // The hub becomes the logo between the third text and the last. On a phone the third text passes over the hub first, so there it starts later.
+    const g0 = narrow ? 2.52 : 2.08, at = (v) => g0 + (v - 2.08) * (narrow ? .62 : 1);
+    const climb = ease(g0, at(2.8), p), grow = old ? 0 : ease(g0, at(2.76), p), focus = ease(.25, .9, p) * (1 - ease(1.0, 1.4, p)), flat = ease(at(old ? 2.45 : 2.6), at(2.86), p), over = ease(1.3, 1.9, p);
     const yaw = mix(.7 + mx * .26 + Math.sin(t * .22) * .05 + ease(0, 2, p) * .1, old ? 0 : Math.PI / 4, climb), tilt = mix(mix(.6, .54, focus) + over * .18 + my * .13, old ? Math.PI / 2 - .0001 : ISO, climb);
     const u = mix((narrow ? Math.min(W / 11.5, H / 17) : Math.min(W / 19, H / 11.7)) * mix(1, narrow ? 1.18 : 1.07, over) * (1 + focus * .03), old ? (narrow ? Math.min(W / 11.5, H / 17) : Math.min(W / 19, H / 11.7)) * 1.1 : narrow ? Math.min(W / 13, H / 27) : Math.min(W / 25, H / 14.5), climb);
     // On the way, the lens closes while the camera moves away: the depth folds flat, as in the logo.
@@ -168,10 +171,10 @@ export function hub(stage, modules, places, ARMS) {
     const shut = p > 1.84 && p < 2.4; if (locked === false && shut && !calm) waves.push({ x: 0, y: 0, age: 0, on: 1 }); locked = shut;
 
     scene.clear();
-    const beat = calm ? 0 : Math.sin(t * 1.6) * .5 + .5, coreUp = focus * .75 + swell(waves, 0, 0) * .3 * (1 - climb), sharp = 1 - ease(.5, .95, grow), tight = 1 - ease(0, .4, grow);
+    const beat = calm ? 0 : Math.sin(t * 1.6) * .5 + .5, coreUp = focus * .75 + swell(waves, 0, 0) * .3 * (1 - climb), sharp = 1 - ease(.25, .7, grow), tight = 1 - ease(0, .4, grow);
     // In the logo the part in front is half as deep: what lies past the core moves in.
-    const fit = (v) => (v > 1 ? 1 + (v - 1) * mix(1, .5, ease(.1, .5, grow)) : v), done = !old && flat > .999;
-    if (old) { const rim = mix(.06, .25, climb); heart(scene, [0, 0, TALL + coreUp], [1 - rim, 1 - rim, TALL], [mix(.12, .17, climb), .1], mix(.3 + beat * .12, 1, flat), 1 - ease(2.1, 2.4, p)); }
+    const fit = (v) => (v > 1 ? 1 + (v - 1) * mix(1, .5, ease(.1, .5, grow)) : v), done = !old && grow > .995;
+    if (old) { const rim = mix(.06, .25, climb); heart(scene, [0, 0, TALL + coreUp], [1 - rim, 1 - rim, TALL], [mix(.12, .17, climb), .1], mix(.3 + beat * .12, 1, flat), 1 - ease(at(2.1), at(2.4), p)); }
     else { const tall = end(grow, 0).core / 2, rim = .06 * tight; heart(scene, [0, 0, tall + coreUp], [1 - rim, 1 - rim, tall], [.12 * sharp, .06 * sharp], mix(.3 + beat * .12, .5, grow), 1 - ease(0, .3, grow)); }
     if (!done) for (const b of blocks) {
       const away = calm ? 0 : open * (1 - ease(1.02 + b.late, 1.55 + b.late, p)), high = calm ? 0 : open * (1 - ease(1.32 + b.late, 1.62 + b.late, p)), wide = away * (1 + focus * .1);
@@ -184,7 +187,7 @@ export function hub(stage, modules, places, ARMS) {
       const d = hand ? Math.hypot(x - hand[0], y - hand[1]) : 99; b.lift += (Math.exp(-d * d * .32) * handOn * (1 - climb) * .75 - b.lift) * k;
       const z = tall + b.oz * high + high * (1 - away) * .5 + Math.sin(t * .9 + b.turn) * .14 * away + bounce + b.lift + swell(waves, x, y) * (1 - climb);
       const q = away > .001 ? both(turn(b.axis, (b.lean + Math.sin(t * .5 + b.turn) * .09) * away), turn(Z, Math.sin(t * .3 + b.turn * 2) * .16 * away)) : STILL;
-      module(scene, b, [x, y, z], [(x1 - x0) / 2, (y1 - y0) / 2, tall], q, b.i, t, { tag: 1 - ease(2.1, 2.4, p), grown: 1 - ease(2.02, 2.4, p), edge: .1 * sharp });
+      module(scene, b, [x, y, z], [(x1 - x0) / 2, (y1 - y0) / 2, tall], q, b.i, t, { tag: 1 - ease(at(2.1), at(2.36), p), grown: 1 - ease(at(2.02), at(2.36), p), edge: .1 * sharp });
     }
     // The old logo: the four arms in one piece each, rising just enough to cover the seams.
     if (old && climb > .7) for (const [x, y, w, h] of ARMS) { const l = x > 0 && w === 4 ? .25 : 0, r = x === 0 && w === 4 ? .25 : 0, o = y > 0 && h === 4 ? .25 : 0, e = y === 0 && h === 4 ? .25 : 0, tx0 = w === 4 ? 0 : x ? .25 : 0, tx1 = w === 4 ? 0 : x ? 0 : .25, ty0 = h === 4 ? 0 : y ? .25 : 0, ty1 = h === 4 ? 0 : y ? 0 : .25, a = l + tx0, b = r + tx1, c = o + ty0, d = e + ty1; scene.put([x + w / 2 - 3 + (a - b) / 2, y + h / 2 - 3 + (c - d) / 2, TALL + ease(.7, .95, climb) * .06 - .03], [(w - a - b) / 2, (h - c - d) / 2, TALL], [.25, .05], STILL, C.white, flat); }
@@ -193,9 +196,9 @@ export function hub(stage, modules, places, ARMS) {
     if (done) { walls(0, 5, 0, 1, 1); scene.put([.5, .5, 1], [1.5, 1.5, 1], [0, 0], STILL, C.body); }
     else if (!old) end(grow, 0).loose?.forEach((part, w) => part.forEach((up, j, all) => { if (up < 8.9) walls(2 + j * 3 / all.length, 2 + (j + 1) * 3 / all.length, up, !w, w); }));
     // What the business already has, coming in along the floor.
-    const come = ease(1.55, 1.9, p) * (1 - ease(2.05, 2.3, p)) * (calm ? 0 : 1);
+    const come = ease(1.55, 1.9, p) * (1 - ease(at(2.05), at(2.3), p)) * (calm ? 0 : 1);
     if (come > .01) for (let i = 0; i < 22; i++) { const lane = [-2, 0, 2][i % 3], far = 10.5 - ((t * (1.5 + seed(i) * .9) + seed(i + 5) * 7.4) % 7.4), s = come * .085 * ease(3.1, 3.7, far) * (1 - ease(9.2, 10.5, far)), a = turn(Z, (i % 4) * Math.PI / 2); if (s > .004) scene.put(spin(a, [far, lane, s]), [s * 1.7, s, s], [s * .4, s * .4], a, i % 4 === 1 ? C.lime : C.white, .5, 0, 0, null, 1); }
-    scene.draw(cam, { flat, glow: (.75 + beat * .35 + focus * .7) * (1 - flat) * (1 - grow), core: [0, 0, TALL * 2 + .5 + coreUp], hand, handOn: handOn * (1 - climb), waves, reach: mix(10.5, 5.5, calm ? 1 : ease(1.3, 1.9, p)), fine: speed.fine });
+    scene.draw(cam, { flat, glow: (.75 + beat * .35 + focus * .7) * (1 - flat) * (1 - grow), core: [0, 0, TALL * 2 + .5 + coreUp], hand, handOn: handOn * (1 - climb), waves, reach: mix(10.5, 5.5, calm ? 1 : ease(1.3, 1.9, p)), fine: speed.fine, close: 1 - ease(.02, .4, grow) });
   }
   const loop = (now) => { const ms = last ? now - last : 16; last = now; draw(Math.min(ms, 50) / 1000); if (speed.tick(ms)) size(); raf = seen && !still.matches ? requestAnimationFrame(loop) : 0; if (!raf) last = 0; if (!ready) { ready = true; stage.classList.add('on'); } };
   let warm = false; const wake = () => { if (warm && !raf) raf = requestAnimationFrame(loop); };
@@ -205,7 +208,8 @@ export function hub(stage, modules, places, ARMS) {
   new ResizeObserver(() => { size(); wake(); }).observe(canvas);
   still.addEventListener('change', wake);
   addEventListener('scroll', () => { if (still.matches && seen) wake(); }, { passive: true });
-  canvas.addEventListener('webglcontextlost', () => { cancelAnimationFrame(raf); raf = 1; stage.classList.remove('on'); });
+  // The graphics card took the picture away (a sleeping tab, a driver that restarts): the flat picture comes back and stays.
+  canvas.addEventListener('webglcontextlost', () => { cancelAnimationFrame(raf); raf = 1; stage.classList.remove('on'); stage.classList.add('plain'); });
   if (fine) {
     addEventListener('pointermove', (e) => { tx = (e.clientX / innerWidth) * 2 - 1; ty = (e.clientY / innerHeight) * 2 - 1; const r = canvas.getBoundingClientRect(); px = e.clientX - r.left; py = e.clientY - r.top; }, { passive: true });
     document.documentElement.addEventListener('pointerleave', () => { tx = ty = 0; px = null; });
@@ -248,5 +252,6 @@ export function builder(canvas, modules, places) {
   canvas.addEventListener('pointerdown', (e) => { held = { x: e.clientX, to }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', (e) => { if (held) { to = held.to - (e.clientX - held.x) * .011; wake(); } });
   for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, () => { held = null; });
+  canvas.addEventListener('webglcontextlost', () => { cancelAnimationFrame(raf); raf = 1; canvas.closest('aside')?.classList.remove('deep'); });
   return (picked) => { for (const b of blocks) { const on = picked.has(b.name); if (on !== b.on) { b.on = on; b.landed = false; } } wake(); };
 }

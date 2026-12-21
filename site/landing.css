@@ -6,7 +6,7 @@
 /* palette:end */
 :root { --side: max(5vw, 20px); --edge: max(var(--side), calc(50vw - 880px)); --ease: cubic-bezier(.2, .8, .2, 1); }
 * { box-sizing: border-box; min-width: 0; }
-html { scroll-behavior: smooth; scroll-padding-top: 88px; -webkit-text-size-adjust: 100%; }
+html { scroll-padding-top: 88px; -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.55 Text, system-ui, sans-serif; overflow-x: clip; }
 h1, h2, h3 { font-family: Display, system-ui, sans-serif; font-weight: 600; letter-spacing: -.02em; line-height: 1.04; margin: 0; text-wrap: balance; }
 h1 { font-size: clamp(42px, 5.4vw, 92px); }
@@ -50,7 +50,7 @@ nav .go { background: var(--on-lead); color: var(--lead); font-weight: 600; padd
 .cards article:nth-child(2) { background: var(--card); color: var(--on-card); --i: 1; } .cards article:nth-child(3) { background: var(--accent); color: var(--on-accent); --i: 2; } .cards article:nth-child(4) { background: var(--night-2); color: var(--on-night); --i: 3; }
 .cards h3 { font-size: clamp(28px, 2.9vw, 50px); } .cards p { margin-top: 16px; font-size: clamp(17px, 1.2vw, 20px); }
 .shot { align-self: start; perspective: 1500px; } .slab { position: relative; transform-style: preserve-3d; transform: translateY(var(--ty, 0px)) rotateX(var(--rx, 4deg)) rotateY(var(--ry, -9deg)); transform-origin: 60% 45%; }
-.slab img { width: 100%; height: auto; border-radius: 10px; } .slab > img:first-child { box-shadow: 1px 1px 0 var(--slab-1), 2px 2px 0 var(--slab-1), 4px 4px 0 var(--slab-2), 6px 6px 0 var(--slab-2), 8px 8px 0 var(--slab-3), 34px 44px 70px rgb(var(--shade) / .4); }
+.slab picture { display: block; } .slab img { width: 100%; height: auto; border-radius: 10px; } .slab > picture:first-child img { box-shadow: 1px 1px 0 var(--slab-1), 2px 2px 0 var(--slab-1), 4px 4px 0 var(--slab-2), 6px 6px 0 var(--slab-2), 8px 8px 0 var(--slab-3), 34px 44px 70px rgb(var(--shade) / .4); }
 .slab .pop { position: absolute; border-radius: 8px; transform: translateZ(calc(var(--z) * var(--pop, 1))); box-shadow: 0 0 0 1px rgb(var(--shade) / .06), 0 14px 26px rgb(var(--shade) / .26); }
 
 .head { max-width: 900px; } .build { display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 25vw, 440px); gap: clamp(28px, 4vw, 80px); margin-top: clamp(32px, 4vw, 64px); align-items: start; }
@@ -91,8 +91,9 @@ footer.band { background: var(--foot); color: var(--on-night-soft); padding-bloc
   .start ol { grid-template-columns: repeat(2, minmax(0, 1fr)); } .try ul { grid-template-columns: minmax(0, 1fr); gap: 30px; } .try li a { min-height: 0; gap: 14px; }
   aside { top: auto; bottom: 12px; display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 0 12px; align-items: center; padding: 16px; box-shadow: 0 10px 40px rgb(var(--shade) / .35); } #tally { margin: 0; min-height: 0; font-size: 15px; line-height: 1.35; } aside .btn { grid-column: 1 / -1; min-height: 46px; margin-block: 4px 6px; } .toy { margin: -8px 0 0 -10px; }
 }
-@media (max-width: 560px) { nav a:not(.go) { display: none; } .logo img { height: 26px; } .start ol { grid-template-columns: minmax(0, 1fr); } .start li { padding-top: 22px; } #wall button { padding: 18px; } #records li { font-size: 17px; } .hero .btn { flex: 1 1 auto; padding: 0 12px; justify-content: center; white-space: nowrap; font-size: 16px; } }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation: none !important; } .act:not(.hero) { min-height: 70vh; } }
+/* On a phone a whole screen would be too small to read: it is shown larger, from its top left corner. */
+@media (max-width: 560px) { .shot { width: 170%; } nav a:not(.go) { display: none; } .logo img { height: 26px; } .start ol { grid-template-columns: minmax(0, 1fr); } .start li { padding-top: 22px; } #wall button { padding: 18px; } #records li { font-size: 17px; } .hero .btn { flex: 1 1 auto; padding: 0 12px; justify-content: center; white-space: nowrap; font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } .act:not(.hero) { min-height: 70vh; } }
 /* Rows rise into place where the browser can tie that to the scroll. Everywhere else they are simply there. */
 @media (prefers-reduced-motion: no-preference) { @supports (animation-timeline: view()) {
   .band > h2, .head h2, .tell h2, .fits li, .start li, .try li { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 90%; }

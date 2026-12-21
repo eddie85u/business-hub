@@ -4,7 +4,7 @@
 
 **[See the website](https://eddie85u.github.io/business-hub/)** · [try it with an invented company](https://eddie85u.github.io/business-hub/demo/) · [choose your modules](https://eddie85u.github.io/business-hub/choose/) · [the small version, only money and deals](https://eddie85u.github.io/business-hub/starter/)
 
-![The dashboard: revenue, margin, EBITDA and cash, what needs a look, and what moved the result](docs/dashboard.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/dashboard-dark.png"><img src="docs/dashboard.png" alt="The dashboard: revenue, margin, EBITDA and cash, what needs a look, and what moved the result"></picture>
 
 It reads the data from wherever it already lives, puts it in one shape, and turns it into a short list of decisions.
 
