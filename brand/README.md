@@ -68,8 +68,17 @@ Chart lines: revenue is `accent`, cost `#BC6C28` / `#DD9A5E`, EBITDA `#7557A6` /
 
 ## The 3D scene (`scene`)
 
-One version for both modes, since the floor is cobalt in both. `engine`: `floor` `#2843c4`, `under` (a shadow on the floor) `#1d37b3`, `low` and `high` (the light on a block from the floor and from the sky), `rim`, `glow`, `lamp`, `grid`, `hand`, `wave`. `blocks`: `white` `#ffffff`, `blue` `#2843c4`, `deep` `#151ea2`, `pale` `#bac3ec`, `lime` and `core` `#d9ec6e`, `slot` `#1e32b3`, `ink` and `name` `#1e2026`.
+One version for both modes, since the floor is cobalt in both. `engine`: `floor` `#2843c4`, `under` (a shadow on the floor) `#1d37b3`, `low` and `high` (the light on a block from the floor and from the sky), `rim`, `glow`, `lamp`, `grid`, `hand`, `wave`. `blocks`: `white` `#ffffff`, `blue` `#2843c4`, `deep` `#151ea2`, `pale` `#bac3ec`, `lime` and `core` `#d9ec6e`, `slot` `#3550cd`, `ink` and `name` `#1e2026`.
+
+Two choices of the scene are one word each, at the top of `site/blocks.js`:
+
+- `FINISH`: how the blocks are lit. `duo` (matt blocks, a little shine on what stands on them) is in use. The others: `clay`, `satin`, `gloss`, `porcelain`, `paper`, `cream`, `night`. They are the `LOOKS` table of `site/engine.js`.
+- `ENDING`: how the hub becomes the logo. `rise` is in use. The others: `open`, `drop`, `stack`, `steps`, `spring`.
+
+To see another without changing a file, add it to the address: `?look=gloss`, `?end=open`.
 
 ## The logo files (`logo`)
 
-On a dark or cobalt ground: white blocks, a pear core, white letters. On a light ground: cobalt blocks, an ink core, ink letters. The icon is the white mark on a cobalt square.
+The mark is a cube with one corner open and the core inside it. A solid has three lit sides, so each colour has two darker tones: `palette.mjs` mixes them from `lead`, `core`, `onDark` and `ink`, for the logo files and for the last picture of the opening scene, which is the mark itself.
+
+On a dark or cobalt ground: a white cube with pale blue sides, a pear core, white letters. On a light ground: a cobalt cube, a pear core, ink letters. The icon is the white mark on a cobalt square. The demo's mark (`examples/theme/mark.svg`) is the same icon.

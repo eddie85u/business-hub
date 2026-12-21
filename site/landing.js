@@ -4,7 +4,7 @@ const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
 const modules = JSON.parse(document.getElementById('data').textContent);
 const clamp = (n, a = 0, b = 1) => Math.min(b, Math.max(a, n));
 
-// The mark is a pinwheel, 6 by 6: a core of 2 by 2 and four arms. The modules share the arms, however many there are.
+// The board is a pinwheel, 6 by 6: a core of 2 by 2 and four arms. The modules share the arms, however many there are.
 const ARMS = [[0, 0, 4, 2], [4, 0, 2, 4], [2, 4, 4, 2], [0, 2, 2, 4]];
 function slots(n) {
   const out = [];
