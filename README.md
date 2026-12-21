@@ -1,4 +1,6 @@
-<h1><a href="https://eddie85u.github.io/business-hub/"><picture><source media="(prefers-color-scheme: dark)" srcset="brand/logo-dark.svg"><img src="brand/logo-light.svg" alt="Business Hub" height="56"></picture></a></h1>
+<img src="brand/icon-192.png" width="72" height="72" alt="Business Hub logo">
+
+# Business Hub
 
 **One private place where a business sees its clients, its work and its money, and what to decide next.**
 

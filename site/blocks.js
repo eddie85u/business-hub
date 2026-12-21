@@ -10,7 +10,7 @@ const ease = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (
 const mix = (a, b, t) => a + (b - a) * t;
 const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255);
 /* palette:start */
-const TONE = { white: '#ffffff', blue: '#2843c4', deep: '#151ea2', lime: '#d9ec6e', core: '#d9ec6e', ink: '#1e2026', pale: '#bac3ec', slot: '#3550cd', name: '#1e2026' };
+const TONE = { white: '#ffffff', blue: '#4661d6', deep: '#2e41b4', lime: '#d3e36c', core: '#d3e36c', ink: '#222327', pale: '#c4ccf2', slot: '#27282d', name: '#222327' };
 /* palette:end */
 const asked = new URLSearchParams(location.search);
 const LOOK = { name: TONE.name, ...(LOOKS[asked.get('look')] ?? LOOKS[FINISH]) };

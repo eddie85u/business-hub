@@ -31,7 +31,7 @@ export const LOOKS = {
 
 const SUN = unit([-.52, .5, 1.2]);
 /* palette:start */
-const TONE = { floor: '#2843c4', under: '#1d37b3', low: [0.5, 0.56, 0.86], high: [0.92, 0.93, 0.98], rim: [0.537, 0.596, 0.875], glow: [0.919, 1, 0.466], lamp: [0.202, 0.22, 0.103], grid: [0.121, 0.129, 0.134], hand: [0.09, 0.1, 0.08], wave: [0.414, 0.45, 0.21], side1: '#b6bfeb', side2: '#7e8edc', core1: '#a9ba51', core2: '#7f8e39' };
+const TONE = { floor: '#33343a', under: '#1b1c21', low: [0.408, 0.412, 0.427], high: [0.871, 0.875, 0.875], rim: [0.561, 0.561, 0.576], glow: [0.93, 1, 0.476], lamp: [0.205, 0.22, 0.105], grid: [0.122, 0.125, 0.106], hand: [0.09, 0.1, 0.08], wave: [0.419, 0.45, 0.214], side1: '#bac4ec', side2: '#8696dd', core1: '#a4b350', core2: '#7c8938' };
 /* palette:end */
 const tone = (name) => { const c = TONE[name], n = typeof c === 'string' ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255) : c; return `vec3(${n.map((x) => x.toFixed(4)).join(', ')})`; };
 // How many samples a soft shadow takes. Fewer show as dots in the shadow of what floats high; more cost time on every pixel.

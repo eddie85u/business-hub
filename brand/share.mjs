@@ -1,6 +1,6 @@
 // node brand/share.mjs <folder with playwright-core and sharp>: makes the pictures that are drawn from the palette and the logo:
-// the link preview of each page of the site (brand/share-<page>.jpg, 1200 by 630, words inside the middle square), the icon of
-// 96, the icon a phone may cut to any shape, and favicon.ico. Run it by hand after a change of colours, of the logo or of a
+// the link preview of each page of the site (brand/share-<page>.jpg, 1200 by 630, words inside the middle square), the icons
+// of 32 to 512, the icon a phone may cut to any shape, and favicon.ico. Run it by hand after a change of colours, of the logo or of a
 // page's title; this repo installs neither Chrome nor those two packages.
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -32,7 +32,7 @@ await browser.close();
 
 // The icons: the square one as it is, and one with no round corners and the mark inside the middle four fifths, for phones that cut their own shape
 const icon = read('icon.svg'), tile = /<rect[^>]*fill="(#[0-9a-fA-F]{6})"/.exec(icon)?.[1] ?? p.logo.tile;
-await sharp(Buffer.from(icon), { density: 300 }).resize(96, 96).png().toFile(at('icon-96.png'));
+for (const [svg, n] of [[read('favicon.svg'), 32], [icon, 96], [icon, 180], [icon, 192], [icon, 512]]) await sharp(Buffer.from(svg), { density: 600 }).resize(n).png({ compressionLevel: 9 }).toFile(at(`icon-${n}.png`));
 const small = await sharp(Buffer.from(icon), { density: 600 }).resize(400, 400).png().toBuffer();
 await sharp({ create: { width: 512, height: 512, channels: 4, background: tile } }).composite([{ input: small, left: 56, top: 56 }]).png().toFile(at('icon-maskable-512.png'));
 // favicon.ico: one picture of 32 by 32, kept as a PNG inside the file
