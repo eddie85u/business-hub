@@ -56,5 +56,6 @@ export async function buildLanding(out) {
   mkdirSync(join(out, 'landing'), { recursive: true });
   writeFileSync(join(out, 'index.html'), html);
   for (const f of readdirSync(here(''))) if (/\.(webp|woff2|js|txt)$/.test(f)) cpSync(here(f), join(out, 'landing', f));
-  cpSync(new URL('../brand', import.meta.url), join(out, 'brand'), { recursive: true });
+  // Of the brand folder only the pictures go out: the palette's own files stay in the repo
+  cpSync(new URL('../brand', import.meta.url), join(out, 'brand'), { recursive: true, filter: (f) => !/\.(md|mjs|json)$/.test(f) });
 }

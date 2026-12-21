@@ -5,7 +5,10 @@ const clamp = (n, a = 0, b = 1) => Math.min(b, Math.max(a, n));
 const ease = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a + (b - a) * t;
 const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255);
-const C = { white: [1, 1, 1], blue: hex('#1b35f5'), deep: hex('#1023b8'), lime: hex('#d8ff3e'), ink: hex('#0b0d1f'), pale: hex('#b9c2ff'), slot: hex('#1329cb') };
+/* palette:start */
+const TONE = { white: '#ffffff', blue: '#2843c4', deep: '#151ea2', lime: '#d9ec6e', core: '#d9ec6e', ink: '#1e2026', pale: '#bac3ec', slot: '#1e32b3', name: '#1e2026' };
+/* palette:end */
+const C = Object.fromEntries(Object.entries(TONE).map(([k, v]) => [k, hex(v)]));
 const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], TALL = .36;
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -41,7 +44,7 @@ const letters = () => document.fonts.load('600 40px Display').catch(() => {});
 function names(scene, modules, places) {
   return scene.labels(Math.max(1, modules.length), (c, i) => {
     const deep = places[i].h, px = 512 / places[i].w, py = 256 / deep;
-    c.save(); c.scale(px, py); c.fillStyle = '#0b0d1f'; c.textBaseline = 'alphabetic';
+    c.save(); c.scale(px, py); c.fillStyle = TONE.name; c.textBaseline = 'alphabetic';
     let size = .27; c.font = `600 100px Display, system-ui, sans-serif`;
     const wide = c.measureText(modules[i].title).width / 100; size = Math.min(size, (places[i].w - .3) / wide);
     c.scale(size / 100, size / 100); c.fillText(modules[i].title, .15 * 100 / size, (deep - .16) * 100 / size); c.restore();
@@ -105,7 +108,7 @@ export function hub(stage, modules, places, ARMS) {
 
     scene.clear();
     const beat = calm ? 0 : Math.sin(t * 1.6) * .5 + .5, coreUp = focus * .75 + swell(waves, 0, 0) * .3 * (1 - climb);
-    const rim = mix(.06, .25, climb); scene.put([0, 0, TALL + coreUp], [1 - rim, 1 - rim, TALL], [mix(.12, .17, climb), .1], STILL, C.lime, mix(.3 + beat * .12, 1, flat));
+    const rim = mix(.06, .25, climb); scene.put([0, 0, TALL + coreUp], [1 - rim, 1 - rim, TALL], [mix(.12, .17, climb), .1], STILL, C.core, mix(.3 + beat * .12, 1, flat));
     for (const b of blocks) {
       const away = calm ? 0 : open * (1 - ease(1.02 + b.late, 1.55 + b.late, p)), high = calm ? 0 : open * (1 - ease(1.32 + b.late, 1.62 + b.late, p)), wide = away * (1 + focus * .1);
       const x = b.cx + b.ox * wide, y = b.cy + b.oy * wide;
@@ -152,7 +155,7 @@ export function builder(canvas, modules, places) {
   function draw(dt) {
     const calm = still.matches; if (!calm) t += dt; aging(waves, dt); by += (to - by) * (1 - Math.exp(-dt * 8));
     const cam = camera({ W, H, X: W / 2, Y: H * .54, u: Math.min(W / 9.4, H / 7.2), yaw: .7 + by + (calm ? 0 : Math.sin(t * .3) * .16), tilt: .68, lens: .5, to: [0, 0, .35] });
-    scene.clear(); scene.put([0, 0, TALL + swell(waves, 0, 0) * .3], [.94, .94, TALL], [.12, .1], STILL, C.lime, .34);
+    scene.clear(); scene.put([0, 0, TALL + swell(waves, 0, 0) * .3], [.94, .94, TALL], [.12, .1], STILL, C.core, .34);
     let moving = Math.abs(to - by) > .002;
     for (const b of blocks) {
       scene.put([b.cx, b.cy, .02], [b.w / 2 - .08, b.h / 2 - .08, .02], [.08, .02], STILL, C.slot, .8);

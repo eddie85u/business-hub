@@ -12,6 +12,10 @@ export const spin = (q, v) => { const t = cross(q, v).map((x, i) => x + q[3] * v
 export const STILL = [0, 0, 0, 1];
 
 const SUN = unit([-.52, .5, 1.2]);
+/* palette:start */
+const TONE = { floor: '#2843c4', under: '#1d37b3', low: [0.5, 0.56, 0.86], high: [0.92, 0.93, 0.98], rim: [0.537, 0.596, 0.875], glow: [0.919, 1, 0.466], lamp: [0.202, 0.22, 0.103], grid: [0.121, 0.129, 0.134], hand: [0.09, 0.1, 0.08], wave: [0.414, 0.45, 0.21] };
+/* palette:end */
+const tone = (name) => { const c = TONE[name], n = typeof c === 'string' ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255) : c; return `vec3(${n.map((x) => x.toFixed(4)).join(', ')})`; };
 const SIZE = 18; // numbers per block: centre 3, half size 3, round edge 2, turn 4, colour 3 and own light 1, label 1 and how visible 1
 
 const SHAPE = `#version 300 es
@@ -45,12 +49,12 @@ void main() {
   if (vTag.y > 0. && vUp > .9) { vec4 t = texture(uTags, vec3(vIn.xy / vHalf.xy * .5 + .5, vTag.x)); base = mix(base, t.rgb / max(t.a, .001), t.a * vTag.y); }
   float s = lit(vAt + n * .035), sun = max(dot(n, uSun), 0.) * s;
   // The sky from above, and the blue of the floor from below
-  vec3 air = mix(vec3(.40, .46, 1.), vec3(.82, .85, 1.), smoothstep(-.6, 1., n.z)) * mix(.86, 1., smoothstep(0., .8, vAt.z));
+  vec3 air = mix(${tone('low')}, ${tone('high')}, smoothstep(-.6, 1., n.z)) * mix(.86, 1., smoothstep(0., .8, vAt.z));
   vec3 c = base * (air * .72 + vec3(1., .985, .93) * sun * .55);
-  vec3 d = uCore - vAt; c += (base * .75 + .25) * vec3(.80, 1., .12) * uGlow * max(dot(n, normalize(d)) * .7 + .3, 0.) * .85 / (1. + dot(d, d) * .55) * (1. - smoothstep(.1, .28, vColor.a));
+  vec3 d = uCore - vAt; c += (base * .75 + .25) * ${tone('glow')} * uGlow * max(dot(n, normalize(d)) * .7 + .3, 0.) * .85 / (1. + dot(d, d) * .55) * (1. - smoothstep(.1, .28, vColor.a));
   vec3 h = uHand - vAt; c += base * vec3(.95, .97, 1.) * uHandOn * max(dot(n, normalize(h)), 0.) * .55 / (1. + dot(h, h) * .3);
   c += pow(max(dot(n, normalize(uSun + v)), 0.), 70.) * .4 * s + pow(max(dot(n, normalize(normalize(h) + v)), 0.), 90.) * .5 * uHandOn;
-  c += vec3(.55, .65, 1.) * pow(1. - max(dot(n, v), 0.), 4.) * .28;
+  c += ${tone('rim')} * pow(1. - max(dot(n, v), 0.), 4.) * .28;
   c = mix(c, base * 1.02, vColor.a);
   color = vec4(mix(c, base, uFlat), 1.);
 }`;
@@ -60,13 +64,13 @@ void main() { vAt = vec3(aAt * 60., 0.); gl_Position = uSee * vec4(vAt, 1.); }`;
 const FLOOR = `${COMMON}
 in vec3 vAt; uniform float uGrid;
 void main() {
-  vec3 blue = vec3(27., 53., 245.) / 255., c = blue; float far = length(vAt.xy), on = 1. - uFlat;
-  c = mix(vec3(13., 27., 176.) / 255., c, mix(1., lit(vAt + vec3(0., 0., .01)), on));
+  vec3 blue = ${tone('floor')}, c = blue; float far = length(vAt.xy), on = 1. - uFlat;
+  c = mix(${tone('under')}, c, mix(1., lit(vAt + vec3(0., 0., .01)), on));
   vec2 g = vAt.xy / 2., w = fwidth(g), l = smoothstep(w * 1.2, w * .2, abs(fract(g - .5) - .5));
-  c += max(l.x, l.y) * uGrid * on * vec3(.16, .17, .05) * smoothstep(17., 4., far);
-  vec2 d = vAt.xy - uCore.xy; c += vec3(.16, .26, .03) * uGlow * on * exp(-dot(d, d) * .11);
-  vec2 h = vAt.xy - uHand.xy; c += vec3(.09, .1, .04) * uHandOn * on * exp(-dot(h, h) * .22);
-  for (int i = 0; i < 3; i++) { float r = length(vAt.xy - uWave[i].xy) - uWave[i].z * 6.5; c += vec3(.42, .5, .06) * uWave[i].w * on * exp(-r * r * 5.); }
+  c += max(l.x, l.y) * uGrid * on * ${tone('grid')} * smoothstep(17., 4., far);
+  vec2 d = vAt.xy - uCore.xy; c += ${tone('lamp')} * uGlow * on * exp(-dot(d, d) * .11);
+  vec2 h = vAt.xy - uHand.xy; c += ${tone('hand')} * uHandOn * on * exp(-dot(h, h) * .22);
+  for (int i = 0; i < 3; i++) { float r = length(vAt.xy - uWave[i].xy) - uWave[i].z * 6.5; c += ${tone('wave')} * uWave[i].w * on * exp(-r * r * 5.); }
   color = vec4(c, 1.);
 }`;
 
@@ -140,7 +144,7 @@ export function engine(canvas) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.viewport(0, 0, DEPTH, DEPTH); gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.useProgram(dark.p); gl.uniformMatrix4fv(dark.u('uSee'), false, see); gl.bindVertexArray(vao);
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); gl.drawElementsInstanced(gl.TRIANGLES, index.length, gl.UNSIGNED_SHORT, 0, n); gl.disable(gl.POLYGON_OFFSET_FILL);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(27 / 255, 53 / 255, 245 / 255, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(...[1, 3, 5].map((i) => parseInt(TONE.floor.slice(i, i + 2), 16) / 255), 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       const rings = new Float32Array(12); waves.slice(-3).forEach((w, i) => rings.set([w.x, w.y, w.age, w.on], i * 4));
       for (const g of [paint, floor]) {
         gl.useProgram(g.p); gl.uniformMatrix4fv(g.u('uSee'), false, cam.see); gl.uniformMatrix4fv(g.u('uSunSee'), false, see);

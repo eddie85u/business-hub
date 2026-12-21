@@ -1,29 +1,34 @@
-/* The look of the public demo: this project's own brand (blue, white and lime). A business makes its own from themes/plain. */
+/* The look of the public demo: this project's own brand, in a light and a dark version that follow the device.
+   A business makes its own from themes/plain. The colours between the two marks are written by brand/palette.mjs. */
 @font-face { font-family: 'Funnel Display'; src: url(fonts/display.woff2) format('woff2'); font-weight: 400 800; font-display: swap; }
 @font-face { font-family: 'Funnel Sans'; src: url(fonts/text.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
-:root {
-  color-scheme: light;
-  --canvas: #F3F4FB; --surface: #E9EBF6; --ink: #0B0D1F; --muted: #545870; --accent: #1B35F5; --border: #D3D6E6; --card: #fff;
-  --good: #DDF3E6; --warn: #FFF0C2; --bad: #FBDDD8; --bad-ink: #98230F; --cost: #D06A1C; --rev: #13805A; --blue: #1B35F5; --amber: #E0A100; --red: #D23A22; --warn-ink: #7A5200; --lift: 0 2px 0 #D3D6E6;
-  --good-soft: #EFF9F3; --warn-soft: #FFF8E1; --bad-soft: #FDEFEC; --quiet: #B3B8CF; --line: #868BA6; --grid: #E2E5F2; --axis: #A2A7C0;
-  --accent-soft: #AAB4FF; --focus: #6F80FF; --s-rev: #1B35F5; --s-cost: #D06A1C; --s-ebitda: #7A3FC4; --s-margin: #0A8FA6; --veil: rgb(11 13 31 / .6); --shade: rgb(11 13 31 / .16); --hover: rgb(27 53 245 / .07);
-  --font: 'Funnel Sans', system-ui, sans-serif; --title: 'Funnel Display', system-ui, sans-serif;
-}
-/* The blue top bar and the raised buttons of the web page. `html` in front, since core/base.css loads after this file. */
+/* palette:start */
+:root, .paper { color-scheme: light dark; --canvas: #f6f3eb; --surface: #e9e6df; --ink: #1e2026; --muted: #636465; --accent: #2843c4; --border: #d6d3cd; --card: #fffdf5; --good: #DCEEDF; --warn: #F7EAC3; --bad: #F6DDD6; --bad-ink: #8C2A1C; --cost: #BC6C28; --rev: #1F7A58; --blue: #2843c4; --amber: #D29A1C; --red: #C4442E; --warn-ink: #6F4E00; --lift: 0 2px 0 #d6d3cd; --good-soft: #EDF5EC; --warn-soft: #FBF4DD; --bad-soft: #FAECE7; --quiet: #b5b4b0; --line: #8a8a89; --grid: #e3e0d9; --axis: #a4a3a0; --accent-soft: #9ea9df; --focus: #697bd3; --s-rev: #2843c4; --s-cost: #BC6C28; --s-ebitda: #7557A6; --s-margin: #0F8697; --veil: rgb(24 26 33 / .55); --shade: rgb(30 32 38 / .14); --hover: rgb(40 67 196 / 0.07); --primary: #2843c4; --on-primary: #ffffff; --primary-side: #110f98; --on-ink: #ffffff; --on-rev: #ffffff; --bar: #2843c4; --bar-ink: #ffffff; --bar-soft: #d4d9f3; --bar-hover: #1e32b3; --bar-on: #fffdf5; --bar-on-ink: #2843c4; --bar-mark: #d9ec6e; --bar-line: #2843c4; --demo: #eef5b8; --demo-ink: #1e2026; }
+@media (prefers-color-scheme: dark) { :root { --canvas: #1f2126; --surface: #26282d; --ink: #ece8df; --muted: #aaa8a4; --accent: #87a7fd; --border: #3c3e43; --card: #2a2c31; --good: #22392D; --warn: #3F3519; --bad: #47261F; --bad-ink: #F2A999; --cost: #DD9A5E; --rev: #63C29A; --blue: #87a7fd; --amber: #DDAE45; --red: #E5735E; --warn-ink: #E8C768; --lift: 0 2px 0 #16181c; --good-soft: #1E2C26; --warn-soft: #2E291C; --bad-soft: #33221F; --quiet: #656565; --line: #868583; --grid: #303237; --axis: #757574; --accent-soft: #54638d; --focus: #87a7fd; --s-rev: #87a7fd; --s-cost: #DD9A5E; --s-ebitda: #AE93DE; --s-margin: #55BDCB; --veil: rgb(0 0 0 / .6); --shade: rgb(0 0 0 / .4); --hover: rgb(135 167 253 / 0.12); --primary: #2843c4; --on-primary: #ffffff; --primary-side: #110f98; --on-ink: #1f2126; --on-rev: #1f2126; --bar: #17191e; --bar-ink: #ece8df; --bar-soft: #c1bfb8; --bar-hover: #25272d; --bar-on: #34363c; --bar-on-ink: #ece8df; --bar-mark: #d0e264; --bar-line: #17191e; --demo: #2e3035; --demo-ink: #ece8df; } }
+/* palette:end */
+:root { --font: 'Funnel Sans', system-ui, sans-serif; --title: 'Funnel Display', system-ui, sans-serif; }
+/* The menu and the raised buttons of the web page. `html` in front, since core/base.css loads after this file. */
 html :is(h1, h2) { font-weight: 600; letter-spacing: -.015em; }
 html .stat strong { font-weight: 600; letter-spacing: -.01em; }
-html body > header { background: var(--accent); border-bottom: 0; color: #fff; }
-html body > header :is(#who, #nav a) { color: #D5DAFF; }
-html body > header #nav a:is(:hover, [aria-current]) { color: #fff; }
-html body > header #nav a[aria-current] { border-color: #D8FF3E; }
+html body > header { background: var(--bar); border-bottom: 0; color: var(--bar-ink); }
+html .side > header { border-right: 1px solid var(--bar-line); }
+html body > header :is(#who, #nav a, #nav > :not(a)) { color: var(--bar-soft); }
+html body > header #nav a:is(:hover, [aria-current]) { color: var(--bar-ink); }
+html body > header #nav a[aria-current] { border-color: var(--bar-mark); }
 html body > header :is(button:not(.primary), select, a.button) { color: var(--ink); }
-html body > header :focus-visible { outline-color: #D8FF3E; }
-html button.primary { box-shadow: 0 3px 0 #0F1F9E; }
+html body > header :focus-visible { outline-color: var(--bar-mark); }
+html .side > header #nav a:hover { background: var(--bar-hover); }
+html .side > header #nav a[aria-current] { background: var(--bar-on); color: var(--bar-on-ink); box-shadow: none; }
+html button.primary, html a.button.primary, html .bar, html .face { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+html button.primary { box-shadow: 0 3px 0 var(--primary-side); }
 html button.primary:active { transform: translateY(3px); box-shadow: none; }
-html body > .demo { background: #D8FF3E; color: var(--ink); }
-html body > header #nav > :not(a) { color: #D5DAFF; }
-html .side > header #nav a:hover { background: #1226C4; }
-html .side > header #nav a[aria-current] { background: #fff; color: var(--accent); box-shadow: none; }
-/* While someone arranges the menu, it is a white panel again. */
+html body > .demo { background: var(--demo); color: var(--demo-ink); }
+html body > .demo :is(button, select) { color: var(--ink); }
+/* What core paints white on a dark colour: in the dark version that colour is light, so the words turn dark. */
+html #toast, html button[aria-pressed=true], html .skip { color: var(--on-ink); }
+html .stepper .won[aria-pressed=true], html .is-done .dot-box { color: var(--on-rev); }
+/* A document stays a white sheet, also in the dark. */
+html .paper { color: var(--ink); color-scheme: light; }
+/* While someone arranges the menu, it is a plain panel again. */
 html .editing > header { background: var(--card); color: var(--ink); }
 html .editing > header :is(#who, #nav a, #nav > :not(a), #nav a:hover, #nav a[aria-current]) { color: var(--ink); }

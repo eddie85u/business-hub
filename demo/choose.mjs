@@ -29,25 +29,29 @@ export async function buildChoose(out, { picked = [] } = {}) {
 <style>
 @font-face { font-family: Display; src: url(../landing/display.woff2) format('woff2'); font-weight: 400 800; font-display: swap; }
 @font-face { font-family: Text; src: url(../landing/text.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
-:root { color-scheme: light; --blue: #1b35f5; --ink: #0b0d1f; --lime: #d8ff3e; --line: #d3d6e6; --soft: #eef0fa; --edge: max(20px, calc(50vw - 520px)); }
+/* palette:start */
+:root { color-scheme: light dark; --band: #e7e4dd; --on-band: #1e2026; --band-side: #d9ec6e; --paper: #f6f3eb; --ink: #1e2026; --soft: #5f5f61; --line: #d8d5cf; --tile: #eae7e0; --tile-side: #cbc9c4; --cell: #e0ded7; --card: #fffdf5; --on-card: #1e2026; --card-side: #b2bae3; --lead: #2843c4; --on-lead: #ffffff; --lead-deep: #1e32b3; --lead-side: #110f98; --accent: #d9ec6e; --on-accent: #1e2026; --accent-side: #a3b42f; --core: #d9ec6e; --pick: #2843c4; --on-pick: #ffffff; --on-pick-soft: #d8ddf4; --pick-side: #110f98; --night: #24262d; --on-night: #f6f3eb; --on-night-soft: #cccac5; --on-night-quiet: #aaa9a7; --night-2: #34363e; --night-3: #42454c; --night-side: #1c1e24; --foot: #1d1f26; --code: #24262d; --on-code: #f6f3eb; --slab-1: #d2d1cc; --slab-2: #bcbbb7; --slab-3: #a5a5a2; --shade: 13 15 21; --ring: #d9ec6e; --ring-in: #1d1f26; --focus: #2843c4; }
+@media (prefers-color-scheme: dark) { :root { --band: #292b30; --on-band: #ece8df; --band-side: #d0e264; --paper: #1f2126; --ink: #ece8df; --soft: #afaca8; --line: #383a3f; --tile: #2c2e34; --tile-side: #14151a; --cell: #35373d; --card: #303237; --on-card: #ece8df; --card-side: #192c89; --lead: #2843c4; --on-lead: #ffffff; --lead-deep: #1e32b3; --lead-side: #110f98; --accent: #d0e264; --on-accent: #1e2026; --accent-side: #9bab21; --core: #d0e264; --pick: #2843c4; --on-pick: #ffffff; --on-pick-soft: #d8ddf4; --pick-side: #110f98; --night: #18191d; --on-night: #ece8df; --on-night-soft: #c2bfb8; --on-night-quiet: #a09d99; --night-2: #27282d; --night-3: #35363b; --night-side: #101115; --foot: #141418; --code: #141418; --on-code: #ece8df; --slab-1: #52555a; --slab-2: #42444a; --slab-3: #33353a; --shade: 4 5 7; --ring: #d0e264; --ring-in: #111216; --focus: #6994ff; } }
+/* palette:end */
+:root { --edge: max(20px, calc(50vw - 520px)); }
 * { box-sizing: border-box; min-width: 0; }
-body { font: 17px/1.5 Text, system-ui, sans-serif; margin: 0; color: var(--ink); background: #fff; }
-header { background: var(--blue); color: #fff; padding: 18px var(--edge) 44px; } header img { display: block; height: 30px; width: auto; }
+body { font: 17px/1.5 Text, system-ui, sans-serif; margin: 0; color: var(--ink); background: var(--paper); }
+header { background: var(--lead); color: var(--on-lead); padding: 18px var(--edge) 44px; } header img { display: block; height: 30px; width: auto; }
 header nav { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; align-items: center; margin-bottom: 48px; } header p { max-width: 44em; margin: 14px 0 24px; }
 main { padding: 8px var(--edge) 72px; }
 h1, h2 { font-family: Display, system-ui, sans-serif; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; text-wrap: balance; } h1 { font-size: clamp(34px, 5vw, 56px); margin: 0; } h2 { font-size: 28px; margin: 44px 0 14px; }
-.muted, small { color: #545870; } a { color: inherit; }
+.muted, small { color: var(--soft); } a { color: inherit; }
 .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; }
-.pick { display: flex; gap: 12px; padding: 16px; border-radius: 8px; background: var(--soft); box-shadow: 0 5px 0 #c9cee6; cursor: pointer; transition: translate .15s, box-shadow .15s, background-color .15s; }
-.pick:hover { translate: 0 -2px; box-shadow: 0 7px 0 #c9cee6; }
+.pick { display: flex; gap: 12px; padding: 16px; border-radius: 8px; background: var(--tile); box-shadow: 0 5px 0 var(--tile-side); cursor: pointer; transition: translate .15s, box-shadow .15s, background-color .15s; }
+.pick:hover { translate: 0 -2px; box-shadow: 0 7px 0 var(--tile-side); }
 .pick input { width: 20px; height: 20px; margin: 3px 0 0; flex: none; accent-color: var(--ink); }
-.pick:has(input:checked) { background: var(--blue); color: #fff; translate: 0 3px; box-shadow: 0 2px 0 #0f1f9e; } .pick:has(input:checked) :is(small, code) { color: #d5daff; } .pick:has(input:checked) input { accent-color: var(--lime); }
-code { font-size: 13px; color: #545870; }
-pre { background: var(--ink); color: #fff; border-radius: 8px; padding: 20px; overflow-x: auto; font-size: 14px; margin: 0 0 16px; }
+.pick:has(input:checked) { background: var(--pick); color: var(--on-pick); translate: 0 3px; box-shadow: 0 2px 0 var(--pick-side); } .pick:has(input:checked) :is(small, code) { color: var(--on-pick-soft); } .pick:has(input:checked) input { accent-color: var(--accent); }
+code { font-size: 13px; color: var(--soft); }
+pre { background: var(--code); color: var(--on-code); border-radius: 8px; padding: 20px; overflow-x: auto; font-size: 14px; margin: 0 0 16px; }
 .row { display: flex; gap: 8px 12px; flex-wrap: wrap; align-items: center; }
-button, input[type=text] { font: inherit; padding: 10px 18px; border-radius: 6px; border: 0; background: #fff; color: var(--ink); min-height: 44px; }
-button { cursor: pointer; font-weight: 600; background: var(--lime); box-shadow: 0 5px 0 #a5c91c; } button:active { translate: 0 4px; box-shadow: 0 1px 0 #a5c91c; } #note { min-height: 1.5em; }
-:focus-visible, .pick:has(:focus-visible) { outline: 3px solid var(--blue); outline-offset: 3px; } header :focus-visible { outline-color: var(--lime); }
+button, input[type=text] { font: inherit; padding: 10px 18px; border-radius: 6px; border: 0; background: var(--card); color: var(--on-card); min-height: 44px; }
+button { cursor: pointer; font-weight: 600; background: var(--accent); color: var(--on-accent); box-shadow: 0 5px 0 var(--accent-side); } button:active { translate: 0 4px; box-shadow: 0 1px 0 var(--accent-side); } #note { min-height: 1.5em; }
+:focus-visible, .pick:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; } header :focus-visible { outline-color: var(--ring); }
 ol li { margin: 4px 0; } @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style></head><body>
 <header><nav><a href="../"><img src="../brand/logo-dark.svg" alt="Business Hub"></a><a href="../demo/">See the demo</a></nav>
