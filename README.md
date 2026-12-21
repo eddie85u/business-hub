@@ -1,14 +1,16 @@
 # Business Hub
 
-**[Try it with an invented company](https://eddie85u.github.io/business-hub/)** · [the small version, only money and deals](https://eddie85u.github.io/business-hub/starter/)
+**One private place where a business sees its clients, its work and its money, and what to decide next.**
+
+**[Try it with an invented company](https://eddie85u.github.io/business-hub/)** · [choose your modules](https://eddie85u.github.io/business-hub/choose/) · [the small version, only money and deals](https://eddie85u.github.io/business-hub/starter/)
 
 ![The dashboard: revenue, margin, EBITDA and cash, what needs a look, and what moved the result](docs/dashboard.png)
 
-One private place where a business sees its clients, its work and its money, and what to decide next. It reads the data from wherever it already lives, puts it in one shape, and turns it into a short list of decisions.
+It reads the data from wherever it already lives, puts it in one shape, and turns it into a short list of decisions.
 
 It is built from parts. A business takes the core, the modules it needs, the connectors for its systems and its own look.
 
-**Status:** built and tested with invented data. No live hub yet.
+**Status:** in use. The first live hub, at a services firm, has been online since December 2026. The demo and everything in this repo use invented data.
 
 ## Who it fits
 
