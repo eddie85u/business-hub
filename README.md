@@ -23,9 +23,11 @@ Hubs are in English for now, and the CSV import reads column names in English an
 
 ## The parts
 
+**Pick yours:** the [Choose your modules](https://eddie85u.github.io/business-hub/choose/) page lists every module with what it needs, ticks the ones it depends on, and writes `hub.config.js`. A module joins that page by itself: its `title`, `adds` and `needs`.
+
 | Part | What it gives | Needs |
 |---|---|---|
-| `core/` | Login check, roles, records with history, forms, charts, settings, the sync engine, the Today page and "what you would get if you connect this" | |
+| `core/` | Login check, roles, records with history, forms, charts, settings, the sync engine, People, Access and Setup, the Today page, "what you would get if you connect this", and a weekly backup of the database when a bucket is bound (`core/server/backup.js`, restore with `restore.mjs`) | |
 | `modules/financials` | KPI dashboard, month against month, alerts, forecast, locked plan, actuals, forecast vs actual, cash by week, margin by client, invoices | |
 | `modules/crm` | Clients, deals board with your own stages, trail of notes | |
 | `modules/services` | Who works for which client, fees and pay (fixed or by the hour), days and hours worked, invoice drafts | |
@@ -36,6 +38,11 @@ Hubs are in English for now, and the CSV import reads column names in English an
 | `modules/documents` | NDAs, agreements and offers that write themselves from [your own templates](modules/documents/templates/README.md) when a deal is won or someone is hired. A person checks, prints and sends them | |
 | `modules/hiring` | Board of candidates with your own stages. Once hired, they join your people | |
 | `modules/guides` | The business's own processes and AI prompts | |
+| `modules/home` | The whole business on one page: each goal against its own line, the cash of the next weeks, what needs a look | |
+| `modules/pending` | Tasks: what each person has to answer or do, its stage and everybody's notes | |
+| `modules/files` | Signed agreements and NDAs of each client, in a private bucket, with a record of who opened them | |
+| `modules/portal` | The page a client or a partner reads: its seats, team, invoices and signed papers. Closed until an owner opens each one | `services` |
+| `modules/ai` | People connect their own AI assistant, which can only read, with the same roles as the hub. A client is left out until it agrees | |
 | `connectors/` | Alegra and CSV files. Others follow [one contract](connectors/README.md) | |
 | `themes/` | [The look](themes/README.md): colours, letters and logo | |
 

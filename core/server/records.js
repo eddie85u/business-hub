@@ -9,7 +9,7 @@ export function registry(modules) {
   const own = {};
   for (const m of modules) {
     for (const [name, def] of Object.entries(m.entities ?? {})) entities[name] = { ...def };
-    Object.assign(own, m.own);
+    Object.assign(own, typeof m.own === 'function' ? m.own(modules) : m.own);
   }
   // A module can take a way of writing away from roles that had it (`narrow`), when it brings a better one.
   for (const m of modules) for (const [name, roles] of Object.entries(m.narrow ?? {})) if (entities[name]) entities[name].write = entities[name].write.filter((r) => roles.includes(r));
@@ -30,15 +30,28 @@ export function context(reg, env, user) {
   const visible = (f) => !(f[3]?.hideOwn && isMember) && !(f[3]?.ownerOnly && user.role !== 'owner');
   const fieldsOf = (e) => entities[e].fields.filter(visible);
 
-  async function read(entity, id) {
-    if (!canRead(entity)) return [];
+  // The question for a record: its text and what goes in it. Null when this person gets nothing.
+  function question(entity, id) {
+    if (!canRead(entity)) return null;
     // A member sees nothing unless a module says which rows are theirs.
-    if (isMember && (!user.person_id || !own[entity])) return [];
+    if (isMember && (!user.person_id || !own[entity])) return null;
     const where = [isMember ? own[entity].where : '1 = 1'];
     const args = isMember ? [user.person_id] : [];
+    // only: what a role sees of a record it does not see whole, `{ lead: "shared = 'yes'" }`.
+    if (entities[entity].only?.[user.role]) where.push(entities[entity].only[user.role]);
     if (id !== undefined) { args.push(id); where.push(`id = ?${args.length}`); }
-    const { results } = await db.prepare(`SELECT ${['id', ...fieldsOf(entity).map((f) => f[0])].join(', ')} FROM ${entity} WHERE ${where.join(' AND ')} ORDER BY id`).bind(...args).all();
-    return results;
+    return { cols: ['id', ...fieldsOf(entity).map((f) => f[0])], from: `FROM ${entity} WHERE ${where.join(' AND ')} ORDER BY id`, args };
+  }
+  async function read(entity, id) {
+    const q = question(entity, id);
+    return q ? (await db.prepare(`SELECT ${q.cols.join(', ')} ${q.from}`).bind(...q.args).all()).results : [];
+  }
+  // Several short records (`small`) in one question: a request may ask the database 50 times, and the page reads them all at once.
+  async function readSmall(names) {
+    const asked = names.map((e) => [e, question(e)]);
+    const here = asked.filter(([, q]) => q);
+    const row = here.length ? await db.prepare(`SELECT ${here.map(([e, q]) => `(SELECT json_group_array(json_object(${q.cols.map((c) => `'${c}', ${c}`).join(', ')})) FROM (SELECT ${q.cols.join(', ')} ${q.from})) AS ${e}`).join(', ')}`).bind(...here[0][1].args).first() : {};
+    return Object.fromEntries(asked.map(([e, q]) => [e, q ? JSON.parse(row[e]) : []]));
   }
   const insert = (entity, row) => {
     const names = Object.keys(row);
@@ -86,12 +99,14 @@ export function context(reg, env, user) {
         else if (await db.prepare(`SELECT 1 AS x FROM ${name} WHERE ${field} = ?`).bind(id).first()) throw new Refused(409, 'Other records use this. Change its status instead of deleting it');
       }
     }
+    // What a module keeps about it outside the records goes with it, and only if nothing above refused.
+    for (const m of reg.modules) also.push(...(m.gone?.(ctx, entity, id) ?? []));
     await db.batch([...also, db.prepare(`DELETE FROM ${entity} WHERE id = ?`).bind(id)]);
     await audit('delete', entity, id, before, null);
     return { ok: true };
   }
 
-  const ctx = { db, env, user, reg, Refused, money: (c, currency) => (c / 100).toLocaleString('en-US', { style: 'currency', currency, minimumFractionDigits: c % 100 ? 2 : 0 }), canRead, canWrite, fieldsOf, read, insert, audit, settings, save, remove,
+  const ctx = { db, env, user, reg, Refused, money: (c, currency) => (c / 100).toLocaleString('en-US', { style: 'currency', currency, minimumFractionDigits: c % 100 ? 2 : 0 }), canRead, canWrite, fieldsOf, read, readSmall, insert, audit, settings, save, remove,
     today: new Date().toISOString().slice(0, 10), stamp: () => ({ at: new Date().toISOString(), author: user.name, email: user.email }) };
   return ctx;
 }

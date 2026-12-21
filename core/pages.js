@@ -1,29 +1,65 @@
-// The pages every hub has: Today, Team and Setup. What fills them comes from the modules, through slots.
+// The pages every hub has: Today, People, Access and Setup. What fills them comes from the modules, through slots.
 import { dateOrder, guess, KINDS as FILES, parse, toItems } from '../connectors/csv/csv.js';
-import { S, add, api, attempt, closeDialog, count, h, has, owner, refresh, rows, section, show, slot, staff, soon, table, tag, toast, when } from './kernel.js';
+import { ROLES } from './names.js';
+import { S, add, api, at, attempt, blocks, closeDialog, count, h, has, owner, refresh, rows, section, show, slot, staff, soon, table, tag, toast, today, when } from './kernel.js';
 
 
 /* ---------- today ---------- */
+const FIRST = 6; // how many of Next up show before the rest folds
 const missing = () => slot('coverage').filter((c) => !c.have);
-function todayPage() {
+// Next up: what has a date, the oldest first. On Today, and on any first page that takes Today's place (slot `nextUp`).
+function nextUp() {
   const list = slot('todos').sort((a, b) => a.date.localeCompare(b.date));
+  const item = (t) => h('li', {}, h('button', { class: soon(t.date), onclick: t.go }, h('span', { class: 'due' }, when(t.date)), h('span', {}, h('b', {}, t.text), h('small', {}, t.why))));
+  const late = list.filter((t) => t.date < today).length;
+  return section('Next up', slot('actionButton'), list.length ? [late > 0 && h('p', { class: 'muted' }, `${count(late, 'thing')} late, ${list.length} in all. The oldest first.`), h('ul', { class: 'todo' }, list.slice(0, FIRST).map(item)),
+    list.length > FIRST && h('details', { class: 'rest' }, h('summary', {}, `Show ${list.length - FIRST} more`), h('ul', { class: 'todo' }, list.slice(FIRST).map(item)))] : h('p', { class: 'muted' }, 'Nothing waiting.'));
+}
+function todayBlocks() {
   const gaps = missing();
   const all = slot('coverage').length;
+  const gap = gaps[0];
   return [
-    slot('summary'),
-    h('div', { class: 'stats' }, slot('stats')),
-    gaps.length > 0 && h('a', { class: 'nudge', href: `#${gaps[0].go}` }, h('span', { class: 'meter', role: 'img', 'aria-label': `${all - gaps.length} of ${all} sources in place` }, h('i', { style: { width: `${((all - gaps.length) / all) * 100}%` } })), h('span', {}, h('b', {}, `Add this and you get: ${gaps[0].get.charAt(0).toLowerCase()}${gaps[0].get.slice(1)}`), h('small', {}, `${gaps[0].need}. ${all - gaps.length} of ${all} sources in place.`))),
-    slot('health').length > 0 && section('How each client is doing', null, slot('health')),
-    section('Next up', slot('actionButton'), list.length ? h('ul', { class: 'todo' }, list.slice(0, 12).map((t) => h('li', {}, h('button', { class: soon(t.date), onclick: t.go }, h('span', { class: 'due' }, when(t.date)), h('span', {}, h('b', {}, t.text), h('small', {}, t.why)))))) : h('p', { class: 'muted' }, 'Nothing waiting.')),
-    slot('overview'),
-  ];
+    ['alerts', 'What needs a look', slot('alerts')],
+    ['next', 'Next up', nextUp()],
+    ...slot('today'),
+    ['month', 'The month in short', slot('summary')],
+    ['numbers', 'Numbers', slot('stats').length > 0 && h('div', { class: 'stats' }, slot('stats'))],
+    ['missing', 'What to add next', gap && h('a', { class: 'nudge', href: `#${gap.go}` }, h('span', { class: 'meter', role: 'img', 'aria-label': `${all - gaps.length} of ${all} sources in place` }, h('i', { style: { width: `${((all - gaps.length) / all) * 100}%` } })), h('span', {}, h('b', {}, `Add this and you get: ${gap.get.charAt(0).toLowerCase()}${gap.get.slice(1)}`), h('small', {}, `${gap.need}. ${all - gaps.length} of ${all} sources in place.`)))],
+    ['clients', 'How each client is doing', slot('health').length > 0 && section('How each client is doing', null, slot('health'))],
+    ['dates', 'Seats and dates', slot('overview')],
+  ].map(([id, name, view]) => ({ id, name, view })).filter((b) => (Array.isArray(b.view) ? b.view.length : b.view));
+}
+function todayPage() {
+  // Hiding the alerts keeps the page calm, but nothing urgent goes by in silence.
+  const urgent = S.prefs.blocks.today?.hide.includes('alerts') ? slot('urgent').reduce((t, n) => t + n, 0) : 0;
+  return [urgent > 0 && h('p', { class: 'note' }, `${count(urgent, 'thing')} to act on now. `, h('a', { href: '#financials' }, 'See what')), blocks('today', todayBlocks())];
 }
 
-/* ---------- team ---------- */
-const teamPage = () => [
+/* ---------- people, and who gets in ---------- */
+// All of them work for this business. A client is not one of them.
+const ACCESS = () => [
+  ['owner', 'runs the business', 'Sees and changes everything: money, pay, contracts and who can log in.'],
+  ['lead', 'the senior person who looks after the work for the clients', 'Sees all the clients, their fees and the tasks shared with the team. Never costs, pay, financials or team surveys.'],
+  ['member', 'does the work for one or more clients', 'Sees only their own work: their clients, their hours, their invoice and the tasks of those clients. No fees.'],
+  ['assistant', 'helps with the office', 'Sees only the month end list, with what each client pays and each person earns.'],
+  // With the client dashboard on, someone outside reads one page of their own. Without it, nobody outside gets in.
+  ...(has('portal_logins') ? [['client', 'a company you work for', 'Reads only its own page: what it pays, who works for it, its invoices and its signed papers. And only once an owner opens it.'],
+    ['partner', 'a firm that hires you for several of its own clients, and pays', 'Reads only its own page: the total, and each of its accounts. And only once an owner opens it.']]
+    : [['Client', 'the company you work for', 'Has no login here. They are people you serve, not a kind of access.']])];
+const peoplePage = () => [
   section('People', add('people', 'Add person', { status: 'active' }), table('people', rows('people'), [['Name', (p) => p.name], has('engagements') && ['Seats now', (p) => slot('personSeats', p).join('; ')], ['Status', (p) => tag(p.status)]].filter(Boolean), 'No people yet.')),
-  owner() && section('Who can log in', add('users', 'Add login', { role: 'member', active: 1 }), h('p', { class: 'muted' }, 'Owners see everything. Leads see client work, but no costs, financials or team surveys. Members see only their own work, with no fees. Assistants see only the month end list, with what each client pays and each person earns.'), table('users', rows('users'), [['Name', (u) => u.name], ['Email', (u) => u.email], ['Access', (u) => tag(u.active ? u.role : 'off')]], 'No logins.')),
-];
+  owner() && h('p', { class: 'muted' }, 'Who can log in is in ', h('a', { href: '#access/team' }, 'Access'), '.')];
+const loginsView = () => [
+  section('Who can log in', add('users', 'Add login', { role: 'member', active: 1 }), h('details', {}, h('summary', {}, 'What each access means'), h('dl', { class: 'panel' }, ACCESS().map(([k, who, what]) => h('div', {}, h('dt', {}, h('b', {}, ROLES[k] ?? k), `, ${who}`), h('dd', {}, what))))), has('portal_logins') && h('p', { class: 'muted' }, 'These are the logins of the team. The people of a client or a partner are added in the ', h('a', { href: '#access/clients' }, 'Clients tab'), '.'), table('users', rows('users'), [['Name', (u) => u.name], ['Email', (u) => u.email], ['Access', (u) => tag(u.active ? ROLES[u.role] : 'off')]], 'No logins.'))];
+// Access: one page for who gets in. Its tabs come from slot `access` ({ id, name, long, draw }), each one only for who may open it.
+const ACCESS_TABS = ['team', 'clients', 'ai'];
+const accessTabs = () => slot('access').sort((a, b) => ACCESS_TABS.indexOf(a.id) - ACCESS_TABS.indexOf(b.id));
+async function accessPage() {
+  const tabs = accessTabs();
+  const tab = tabs.find((t) => t.id === at()[1]) ?? tabs[0];
+  return [tabs.length > 1 && h('nav', { class: 'tabs', 'aria-label': 'Access' }, tabs.map((t) => h('a', { href: `#access/${t.id}`, 'aria-current': t === tab ? 'page' : null }, t.name))), await tab.draw()];
+}
 
 /* ---------- setup: connections, files, what is missing, settings ---------- */
 const syncing = new Set();
@@ -118,6 +154,14 @@ function setupPage() {
   ];
 }
 
-// First and last in the menu, with every module's pages in between.
-export const first = { pages: () => [{ id: 'today', name: 'Today', show: () => staff(), draw: todayPage }] };
-export const last = { pages: () => [{ id: 'team', name: 'Team', show: () => staff(), draw: teamPage }, { id: 'setup', name: 'Setup', show: owner, draw: setupPage }] };
+// First and last among the pages, with every module's pages in between.
+// Today gives way when a module has a first page of its own for this person (slot `replaces`).
+export const first = { pages: () => [{ id: 'today', name: 'Today', first: true, show: () => staff() && !slot('replaces').includes('today'), draw: todayPage, blocks: todayBlocks }], nextUp: () => [nextUp()] };
+export const last = {
+  // With one tab the page has that tab's own name: someone who only connects their assistant reads "AI access".
+  pages: () => [{ id: 'people', name: 'People', group: 'Team', show: () => staff(), draw: peoplePage },
+    { id: 'access', name: accessTabs().length === 1 ? accessTabs()[0].long : 'Access', group: 'This hub', show: () => accessTabs().length > 0, draw: accessPage },
+    { id: 'setup', name: 'Setup', group: 'This hub', show: owner, draw: setupPage }],
+  access: () => owner() && [{ id: 'team', name: 'Team', long: 'Team access', draw: loginsView }],
+  renamed: () => ({ team: 'people' }),
+};

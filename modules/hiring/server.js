@@ -35,7 +35,7 @@ export default {
       ['next_step', 'text', 'Next step'], ['next_date', 'date', 'Next step date'], ['notes', 'long', 'About them'], ['lost_reason', 'text', 'If not now, why'],
       ['person_id', 'ref', 'Person', { ref: 'people', auto: true }], ...ORDER] },
     // Changed as one list through /api/hiring-stages.
-    hiring_stages: { one: 'Stage', read: ALL, write: [], fields: [
+    hiring_stages: { one: 'Stage', small: true, read: ALL, write: [], fields: [
       ['name', 'text', 'Stage', needed], ['outcome', 'pick', 'Counts as', pick(...OUTCOMES)], ['stale_days', 'int', 'Flag after (days)', { required: true, max: 365 }], ['position', 'int', 'Order', { auto: true }]] },
     candidate_notes: { one: 'Note', read: ALL, write: ALL, fields: [['candidate_id', 'ref', 'Candidate', { ref: 'candidates', required: true, cascade: true }], ...NOTES] },
   },

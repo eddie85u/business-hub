@@ -1,13 +1,22 @@
 /* Alegra (billing and accounting for Latin America). Read only: this connector never writes to Alegra.
-   API facts, checked on developer.alegra.com 2026-12-16: Basic auth with email:token, 30 documents a page at most,
-   150 requests a minute, ids are text. Not confirmed there: which plans include the API. */
+   API facts, checked on developer.alegra.com 2026-12-16: auth with a JWT or email:token, 30 documents a page at most,
+   150 requests a minute, ids are text (new ones can be UUID). The API can also write, this file must not.
+   Credit notes are not read: an invoice one cancelled whole comes in as void, a part taken off does not show. Their MCP server (https://mcp.alegra.com)
+   is for people asking an AI, with OAuth: it is no use to this sync. */
 import { split } from '../../core/dates.js';
 
 const BASE = 'https://api.alegra.com/api/v1';
 const PAGE = 30;
+// Two kinds of key: the new JWT (its own permissions and end date) goes alone, the older token goes with the user's email.
+// The JWT header is not in their docs. It worked in the first real sync (2026-12-17).
+const jwt = (token) => /^eyJ[\w-]+\.[\w-]+\.[\w-]*$/.test(token.trim());
+const sign = (env) => (jwt(env.ALEGRA_TOKEN) ? `Bearer ${env.ALEGRA_TOKEN.trim()}` : `Basic ${btoa(`${env.ALEGRA_EMAIL}:${env.ALEGRA_TOKEN}`)}`);
 const problem = (text) => Object.assign(new Error(text), { friendly: text });
 const num = (v) => Number(v ?? 0);
 const STATUS = { draft: 'draft', open: 'sent', closed: 'paid', void: 'void' };
+
+// Closed with nothing paid: a credit note cancelled it. Alegra gives it the same word as a paid one.
+const cancelled = (i) => i.status === 'closed' && num(i.total) > 0 && i.totalPaid !== undefined && num(i.totalPaid) === 0 && !num(i.totalAdvances) && !i.payments?.length;
 
 // Alegra leaves the currency out when it is the company's own.
 const money = (doc, local) => (doc.currency?.code && doc.currency.code !== local ? { currency: doc.currency.code, local: { currency: local, per: num(doc.currency.exchangeRate) } } : { currency: local });
@@ -26,7 +35,7 @@ export const translate = {
     for (const i of list) {
       const cash = money(i, local);
       const t = i.numberTemplate ?? {};
-      out.invoices.push({ external_id: `invoice:${i.id}`, number: t.fullNumber ?? (`${t.prefix ?? ''}${t.number ?? ''}` || null), client: { external_id: `contact:${i.client?.id}`, name: i.client?.name }, date: i.date, due_date: i.dueDate, status: STATUS[i.status] ?? 'sent', amount: num(i.total), ...cash });
+      out.invoices.push({ external_id: `invoice:${i.id}`, number: t.fullNumber ?? (`${t.prefix ?? ''}${t.number ?? ''}` || null), client: { external_id: `contact:${i.client?.id}`, name: i.client?.name }, date: i.date, due_date: i.dueDate, status: cancelled(i) ? 'void' : STATUS[i.status] ?? 'sent', amount: num(i.total), ...cash });
       out.payments.push(...paymentsOf(i, 'invoice', `invoice:${i.id}`, 'in', cash));
     }
     return out;
@@ -81,7 +90,7 @@ export default {
   name: 'alegra',
   title: 'Alegra',
   gives: 'Invoices, what clients paid, supplier bills, other expenses and bank balances.',
-  howto: 'In Alegra: Configuración, then "API - Integraciones con otros sistemas". The email and the token go in as Cloudflare secrets, never in this page.',
+  howto: 'In Alegra open mi.alegra.com/integrations/api and press "Crear token". Give it only the "Ver" permissions of invoices, credit notes, supplier bills, transactions and banks, and an end date. It goes in as a Cloudflare secret, never in this page. Do not press "Renovar token": it breaks the systems already connected.',
   secrets: ['ALEGRA_EMAIL', 'ALEGRA_TOKEN'],
   settings: [
     ['alegra_currency', 'text', "Alegra: the company's own currency", { required: true, default: 'COP' }],
@@ -90,8 +99,8 @@ export default {
   // One page. next: where the following page starts, or null when this step is done.
   async page({ step, start, since, today, env, settings, fetch }) {
     const q = `start=${start}&limit=${PAGE}&order_field=date&order_direction=DESC`;
-    const res = await fetch(`${BASE}${PATHS[step](q)}`, { headers: { Accept: 'application/json', Authorization: `Basic ${btoa(`${env.ALEGRA_EMAIL}:${env.ALEGRA_TOKEN}`)}` } });
-    if (res.status === 401 || res.status === 403) throw problem('Alegra refused the key. Check the email and the token');
+    const res = await fetch(`${BASE}${PATHS[step](q)}`, { headers: { Accept: 'application/json', Authorization: sign(env) } });
+    if (res.status === 401 || res.status === 403) throw problem('Alegra refused the key. It may have ended, or the email or the token is wrong');
     if (res.status === 429) throw problem('Alegra asked us to slow down. We carry on in a few minutes');
     if (!res.ok) throw problem(`Alegra answered with an error (${res.status})`);
     const list = await res.json();

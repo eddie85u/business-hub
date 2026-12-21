@@ -1,5 +1,5 @@
 // A timer for each person, and a week that someone else approves. Approved hours become days worked, which margins, invoices and pay already use.
-// Only the timer and owners make time: everyone else reports what the timer missed, and an owner answers.
+// Only the timer and the owners who keep hours make time: everyone else reports what the timer missed, and an owner answers.
 import { needed, pick } from '../../core/server/fields.js';
 import { receive } from '../../core/server/sync.js';
 import { addDays, daysBetween, monday, monthEnd, monthStart } from '../../core/dates.js';
@@ -14,6 +14,9 @@ const all = async (ctx, q, ...a) => (await ctx.db.prepare(q).bind(...a).all()).r
 const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d ?? '') && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d);
 const isTime = (t) => typeof t === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}.*Z$/.test(t) && !Number.isNaN(Date.parse(t));
 const isOwner = (ctx) => ctx.user.role === 'owner';
+// An owner can be set (Team, logins) to not add time by hand.
+const keeps = (ctx) => isOwner(ctx) && ctx.user.keeps_time !== 0;
+const mustKeep = (ctx) => { if (!keeps(ctx)) throw new ctx.Refused(403, 'Your login does not add time by hand. An owner changes that in Team'); };
 
 function me(ctx) {
   if (!ctx.user.person_id) throw new ctx.Refused(403, 'Your login is not linked to a person yet. Ask an owner');
@@ -155,6 +158,7 @@ async function write(ctx, body, id) {
     if (!id) throw new ctx.Refused(403, 'Only an owner adds time by hand. Report the time you missed');
     return retag(ctx, body, await find(ctx, id));
   }
+  mustKeep(ctx);
   const before = id ? await find(ctx, id) : null;
   if (before && !before.end_at) throw new ctx.Refused(409, 'That timer is running. It has to stop first');
   const person = before?.person_id ?? body?.person_id ?? ctx.user.person_id;
@@ -178,6 +182,7 @@ async function write(ctx, body, id) {
 }
 async function drop(ctx, body, id) {
   const before = await find(ctx, id);
+  if (before.person_id !== ctx.user.person_id) mustKeep(ctx);
   const reason = words(ctx, body?.reason);
   if (before.person_id !== ctx.user.person_id && !reason) throw new ctx.Refused(400, 'Say why, so they and whoever approves know');
   await mustBeOpen(ctx, before.person_id, before.date, isOwner(ctx));
@@ -273,7 +278,7 @@ async function decide(ctx, act, week, body, comment) {
   const person = body.person_id;
   if (!STAFF.includes(ctx.user.role)) throw new ctx.Refused(403, 'Not allowed');
   if (!Number.isSafeInteger(person)) throw new ctx.Refused(400, 'Pick a person');
-  if (person === ctx.user.person_id) throw new ctx.Refused(403, 'Someone else has to approve your own week');
+  if (person === ctx.user.person_id && !keeps(ctx)) throw new ctx.Refused(403, 'Someone else has to approve your own week');
   const before = await weekOf(ctx, person, week);
   const from = act === 'reopen' ? 'approved' : 'sent';
   if (before?.state !== from) throw new ctx.Refused(409, act === 'reopen' ? 'That week is not approved' : 'That week is not waiting for approval');
@@ -370,6 +375,7 @@ export default {
   narrow: { worklogs: ['owner'] },
   async before(ctx, entity, row, before) {
     if (entity !== 'worklogs') return;
+    if (isOwner(ctx)) mustKeep(ctx);
     if (before?.source === SOURCE) throw new ctx.Refused(409, 'These hours come from an approved week. Open that week again to change them');
     // One way of counting for each person and month, so nothing counts twice.
     if (row && (await all(ctx, 'SELECT 1 AS x FROM time_entries WHERE person_id = (SELECT person_id FROM assignments WHERE id = ?1) AND substr(date, 1, 7) = ?2 LIMIT 1', row.assignment_id, row.date.slice(0, 7))).length) throw new ctx.Refused(409, 'They use the timer that month. Add the time there');

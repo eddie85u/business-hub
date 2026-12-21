@@ -21,7 +21,7 @@ The library behind every hub. Owner's request, 2026-12-16: a core plus modules, 
 - Every change to a record is kept in `audit`.
 - At most 50 database queries per request or sync step (Cloudflare's free plan). A test counts them.
 - Words people read are plain English, short, no jargon. Green, amber and red only mean status.
-- Migrations are numbered across the whole library (`0010` crm, `0020` financials, `0030` services, `0040` workload, `0050` reviews, `0060` guides, `0070` month-end, `0080` time, `0090` documents, `0100` hiring, `0120` reviews again; `0110` is taken by the core in a business repo). Never edit one that a live hub already ran: add the next number.
+- Migrations are numbered across the whole library (`0001` core, `0010` crm, `0020` financials, `0030` services, `0040` workload, `0050` reviews, `0060` guides, `0070` month-end, `0080` time, `0090` documents, `0100` hiring, `0110` partners, `0120` reviews again, `0130` the order each person picks, `0140` files, `0141` cards, `0150` and `0171` to `0173` tasks, `0160` and `0170` month-end, `0180` ai, `0190` home goals; look in `core/` and `modules/*/schema/` for the highest before adding one). Never edit one that a live hub already ran: add the next number.
 
 ## Why it is built this way
 - **No framework and no page builder:** plain JavaScript, one small build script, two dependencies (`jose` for the login signature, SortableJS 1.15.7, MIT, for dragging). Little to update in ten hubs.
@@ -32,8 +32,9 @@ The library behind every hub. Owner's request, 2026-12-16: a core plus modules, 
 ## Work on it
 Any person or AI tool can: this file and the READMEs say all that is needed, and `CLAUDE.md` only points here.
 
-`npm test` before every commit. `npm run site` builds the public page: every module at the root, the starter in `starter/`. When tables or the invented company change, raise the versions in `demo/site.mjs`, so browsers start clean. `demo/build.mjs <config> <folder>` does the same for any hub: the real server code and an SQLite database run inside the browser. Look at it at 412, 820, 1440 and 2200 wide.
+`npm test` before every commit. `npm run site` builds the public page: every module at the root, the starter in `starter/`, and the module picker in `choose/` (`demo/choose.mjs`). When tables or the invented company change, raise the versions in `demo/site.mjs`, so browsers start clean. `demo/build.mjs <config> <folder>` does the same for any hub: the real server code and an SQLite database run inside the browser. Look at it at 412, 820, 1440 and 2200 wide.
 
 ## Not done yet
-- Alegra with a real account. To confirm there: which plan includes the API, the currency of a payment on a dollar invoice, and the name of the bank balance field.
+- Alegra ran with a real account for the first time on 2026-12-17 (the login header and a void invoice were fixed then). Still to confirm: the currency of a payment on a dollar invoice and the name of the bank balance field.
+- A business's repo moves first and this library follows (2026-12-16 to 2026-12-21: brought in from the first live hub). Next time, compare with the commit in that repo's `business-hub/VERSION.md`.
 - Balance sheet, taxes by country, stock, appointments, Spanish pages, more connectors. Build each when a business asks.

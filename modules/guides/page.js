@@ -10,4 +10,4 @@ function guidesPage() {
     list.length > 0 && h('div', { class: 'buttons pickrow' }, list.map((x) => h('button', { 'aria-pressed': String(x === g), onclick: () => { chosen = x.id; draw(); } }, x.title))),
     g ? h('article', { class: 'panel guide' }, h('h2', {}, g.title), markdown(h, g.body, copy)) : h('p', { class: 'muted' }, 'No guides yet.')];
 }
-export default { pages: () => [{ id: 'guides', name: 'Guides', show: owner, draw: guidesPage }] };
+export default { pages: () => [{ id: 'guides', name: 'Guides', group: 'This hub', show: owner, draw: guidesPage }] };

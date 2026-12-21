@@ -1,40 +1,34 @@
 // The whole server: login, reading, writing, module routes and the sync. One hub = createHub(config).
-import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { cleanView } from '../arrange.js';
 import base from './base.js';
+import { door } from './door.js';
+import { WELCOME_CSS, welcome } from './welcome.js';
+import { signedInEmail } from './login.js';
 import { Refused, context, registry } from './records.js';
 import { validate } from './fields.js';
 import { SYSTEM, ready, receive, step } from './sync.js';
+import { weeklyBackup } from './backup.js';
 
 const SECURITY = {
   'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY',
   'Strict-Transport-Security': 'max-age=31536000', 'X-Robots-Tag': 'noindex', 'Cache-Control': 'private, no-store',
 };
+// A route that gives a file returns a Response. It keeps its own type and gets the same protection as everything else.
+const send = (out) => { if (!(out instanceof Response)) return json(out); for (const [k, v] of Object.entries(SECURITY)) if (!out.headers.has(k)) out.headers.set(k, v); return out; };
 const json = (body, status = 200) => Response.json(body, { status, headers: SECURITY });
 
-const keys = new Map();
-// Who is calling? Cloudflare Access signs every request; we check the signature ourselves as well.
-async function signedInEmail(request, env) {
-  const { hostname } = new URL(request.url);
-  // Local testing only: needs the .dev.vars flag AND a local address.
-  if (env.DEV_LOGIN && ['localhost', '127.0.0.1'].includes(hostname)) {
-    return decodeURIComponent(/(?:^|; )dev_user=([^;]+)/.exec(request.headers.get('Cookie') ?? '')?.[1] ?? env.DEV_LOGIN);
-  }
-  if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) throw new Refused(503, 'Login is not set up yet');
-  const token = request.headers.get('Cf-Access-Jwt-Assertion');
-  if (!token) throw new Refused(401, 'Please sign in');
-  const issuer = `https://${env.ACCESS_TEAM_DOMAIN}`;
-  if (!keys.has(issuer)) keys.set(issuer, createRemoteJWKSet(new URL(`${issuer}/cdn-cgi/access/certs`)));
-  try {
-    const { payload } = await jwtVerify(token, keys.get(issuer), { issuer, audience: env.ACCESS_AUD, algorithms: ['RS256'] });
-    if (typeof payload.email !== 'string') throw new Error('no email');
-    return payload.email;
-  } catch { throw new Refused(401, 'Please sign in again'); }
-}
-async function currentUser(request, env) {
+// Someone outside the business (a client) is not in users: a module says who they are and which addresses they have (`guest`).
+async function currentUser(request, env, guests) {
   const email = await signedInEmail(request, env);
-  const user = await env.DB.prepare('SELECT id, email, name, role, person_id FROM users WHERE email = ? AND active = 1').bind(email).first();
-  if (!user) throw new Refused(403, 'This email has no access. Ask an owner to add it');
+  const user = await env.DB.prepare('SELECT id, email, name, role, person_id, keeps_time, active FROM users WHERE email = ?').bind(email).first();
+  // A login that was switched off stays off: it is never looked for among the guests.
+  if (!user) for (const g of guests) { const found = await g.find(env.DB, email, new Date().toISOString().slice(0, 10)); if (found) return { ...found, email, guest: g.routes, files: g.files }; }
+  if (!user?.active) {
+    let state = user ? 'off' : 'none';
+    if (!user) for (const g of guests) state = (await g.why?.(env.DB, email)) ?? state;
+    throw Object.assign(new Refused(403, 'This email has no access. Ask an owner to add it'), { state, email });
+  }
   return user;
 }
 
@@ -46,6 +40,7 @@ export function createHub({ modules, connectors = [], others = [], settings = {}
   reg.documents = documents;
   // Setting: [key, type, label, { default, ... }].
   reg.settings = [...modules, ...connectors].flatMap((m) => m.settings ?? []).map(([key, type, label, o]) => [key, type, label, { ...o, default: settings[key] ?? o.default }]);
+  const guests = modules.map((m) => m.guest).filter(Boolean);
   const ownersOnly = (ctx) => { if (ctx.user.role !== 'owner') throw new Refused(403, 'Owners only'); };
 
   async function everything(ctx) {
@@ -55,10 +50,14 @@ export function createHub({ modules, connectors = [], others = [], settings = {}
     for (const [name, def] of Object.entries(reg.entities)) {
       if (!ctx.canRead(name)) continue;
       meta[name] = { one: def.one, write: ctx.canWrite(name), fields: ctx.fieldsOf(name).filter((f) => !f[3]?.auto) };
-      data[name] = await ctx.read(name);
+      data[name] = def.later || def.small ? [] : await ctx.read(name); // later: its own page asks for it
     }
-    const out = { currency: (await ctx.settings()).currency ?? 'USD', user: { name: user.name, role: user.role, person_id: user.person_id }, meta, data, local: Boolean(env.DEV_LOGIN) };
-    for (const m of modules) Object.assign(out, m.gives?.(ctx));
+    Object.assign(data, await ctx.readSmall(Object.keys(data).filter((name) => reg.entities[name].small)));
+    const settings = await ctx.settings();
+    const out = { currency: settings.currency ?? 'USD', user: { name: user.name, role: user.role, person_id: user.person_id, keeps_time: user.keeps_time !== 0 }, meta, data, local: Boolean(env.DEV_LOGIN) };
+    const saved = await db.prepare('SELECT view FROM prefs WHERE email = ?').bind(user.email).first();
+    out.prefs = saved ? JSON.parse(saved.view) : { tabs: { order: [], hide: [] }, blocks: {} };
+    for (const m of modules) Object.assign(out, await m.gives?.(ctx));
     if (user.role === 'owner') {
       const runs = (await db.prepare('SELECT * FROM connections').all()).results;
       const held = (await db.prepare('SELECT source, kind, external_id, reason FROM held LIMIT 200').all()).results;
@@ -66,9 +65,16 @@ export function createHub({ modules, connectors = [], others = [], settings = {}
         const r = runs.find((x) => x.name === c.name);
         return { name: c.name, title: c.title, gives: c.gives, howto: c.howto, secrets: c.secrets, ready: ready(c, env), running: Boolean(r?.state), finished_at: r?.finished_at ?? null, message: r?.message ?? null, saved: r?.saved ?? 0 };
       });
-      Object.assign(out, { settings: await ctx.settings(), settingFields: reg.settings, others, held, connectors: links });
+      Object.assign(out, { settings, settingFields: reg.settings, others, held, connectors: links });
     }
     return out;
+  }
+  // Each person's own order of tabs and blocks. Everyone may save theirs, and only theirs.
+  async function savePrefs(ctx, body) {
+    const view = cleanView(body);
+    if (!view) throw new Refused(400, 'That order is not valid');
+    await ctx.db.prepare('INSERT INTO prefs (email, view) VALUES (?1, ?2) ON CONFLICT (email) DO UPDATE SET view = ?2').bind(ctx.user.email, JSON.stringify(view)).run();
+    return { ok: true };
   }
   async function saveSettings(ctx, body) {
     ownersOnly(ctx);
@@ -96,20 +102,44 @@ export function createHub({ modules, connectors = [], others = [], settings = {}
     await ctx.audit('import', kind, null, null, { rows: items.length, saved });
     return { saved, held: items.length - saved };
   }
-  const routes = { 'GET all': everything, 'PUT settings': saveSettings, 'POST sync': syncNow, 'POST import': importRows, ...Object.assign({}, ...modules.map((m) => m.routes)) };
+  const routes = { 'GET all': everything, 'PUT settings': saveSettings, 'PUT prefs': savePrefs, 'POST sync': syncNow, 'POST import': importRows, ...Object.assign({}, ...modules.map((m) => m.routes)) };
+  // Routes that receive a file instead of JSON: { 'POST file': { type, max, roles } }. The file is the body; what it is comes as JSON in the header X-About.
+  const takes = Object.assign({}, ...modules.map((m) => m.takes));
+  async function fileOf(request, { type, max }) {
+    if (request.headers.get('Content-Type') !== type) throw new Refused(415, `Only ${type.split('/')[1].toUpperCase()} files`);
+    const tooBig = () => new Refused(413, `That file is too big: ${max / 1048576} MB at most`);
+    if (Number(request.headers.get('Content-Length')) > max) throw tooBig();
+    const bytes = await request.arrayBuffer();
+    if (bytes.byteLength > max) throw tooBig();
+    let about;
+    try { about = JSON.parse(decodeURIComponent(request.headers.get('X-About') ?? '')); } catch { /* refused below */ }
+    if (!about || typeof about !== 'object') throw new Refused(400, 'Bad request');
+    return { bytes, about };
+  }
 
   async function api(request, env, url) {
-    const ctx = context(reg, env, await currentUser(request, env));
+    const ctx = context(reg, env, await currentUser(request, env, guests));
     const { method } = request;
+    const [head, second, third, ...more] = url.pathname.split('/').slice(2);
+    const isId = (v) => /^[1-9]\d{0,14}$/.test(v);
+    // The wall: a guest reads the addresses its module gave, and nothing below this line ever runs for one.
+    if (ctx.user.guest) {
+      if (method === 'GET' && third === undefined && (second === undefined || isId(second)) && Object.hasOwn(ctx.user.guest, `GET ${head}`)) return ctx.user.guest[`GET ${head}`](ctx, null, second && Number(second));
+      throw new Refused(404, 'Not found');
+    }
     let body = null;
     if (method !== 'GET') {
       // Blocks other websites from using someone's login.
       if (request.headers.get('Origin') !== url.origin) throw new Refused(403, 'Wrong origin');
-      if (!request.headers.get('Content-Type')?.startsWith('application/json')) throw new Refused(415, 'JSON only');
-      try { body = await request.json(); } catch { throw new Refused(400, 'Bad request'); }
+      const file = second === undefined && Object.hasOwn(takes, `${method} ${head}`) && takes[`${method} ${head}`];
+      // Who may send it is checked before a single byte is read.
+      if (file && !file.roles.includes(ctx.user.role)) throw new Refused(403, 'You cannot add files');
+      if (file) body = await fileOf(request, file);
+      else {
+        if (!request.headers.get('Content-Type')?.startsWith('application/json')) throw new Refused(415, 'JSON only');
+        try { body = await request.json(); } catch { throw new Refused(400, 'Bad request'); }
+      }
     }
-    const [head, second, third, ...more] = url.pathname.split('/').slice(2);
-    const isId = (v) => /^[1-9]\d{0,14}$/.test(v);
     if (head === 'rows') {
       if (Object.hasOwn(reg.entities, second ?? '') && !more.length) {
         if (method === 'POST' && third === undefined) return ctx.save(second, null, body);
@@ -122,30 +152,73 @@ export function createHub({ modules, connectors = [], others = [], settings = {}
     throw new Refused(404, 'Not found');
   }
 
+  // Someone with nothing to open here gets a page that says why. Only its look comes with it: the colours, the letters and the mark.
+  async function refusedPage(request, env, e) {
+    const { pathname } = new URL(request.url);
+    if (e.state && request.method === 'GET' && (pathname === '/core/base.css' || /^\/theme\/[\w./-]+$/.test(pathname))) {
+      const file = await env.ASSETS.fetch(request);
+      const res = new Response(file.body, file);
+      for (const [k, v] of Object.entries(SECURITY)) res.headers.set(k, v);
+      return res;
+    }
+    if (!e.state && e.status !== 401) return new Response(e.message, { status: e.status, headers: SECURITY });
+    const s = e.state ? await context(reg, env, { role: 'none' }).settings() : {};
+    return new Response(door({ state: e.state ?? 'login', email: e.email, name: s.portal_name || s.our_legal_name || '', contact: s.portal_contact, mail: s.portal_email }), { status: e.status, headers: { ...SECURITY, 'Content-Type': 'text/html; charset=utf-8' } });
+  }
+
+  // The public page and the few files it loads, before any login. Any other address under /welcome is not there.
+  async function welcomePage(request, env, url) {
+    const type = (t) => ({ ...SECURITY, 'Content-Type': t });
+    if (url.pathname === '/welcome') {
+      const s = await context(reg, env, { role: 'none' }).settings();
+      return new Response(welcome({ name: s.portal_name || s.our_legal_name || '', mail: s.portal_email }), { headers: type('text/html; charset=utf-8') });
+    }
+    if (url.pathname === '/welcome/welcome.css') return new Response(WELCOME_CSS, { headers: type('text/css; charset=utf-8') });
+    const file = /^\/welcome\/(theme\.css|mark\.svg|fonts\/[\w.-]+\.woff2)$/.exec(url.pathname)?.[1];
+    if (!file) return new Response('Not found', { status: 404, headers: SECURITY });
+    const got = await env.ASSETS.fetch(new Request(new URL(`/theme/${file}`, url)));
+    const res = new Response(got.body, got);
+    for (const [k, v] of Object.entries(SECURITY)) res.headers.set(k, v);
+    return res;
+  }
+
   return {
     async fetch(request, env) {
       const url = new URL(request.url);
       const isApi = url.pathname.startsWith('/api/');
       try {
-        if (isApi) return json(await api(request, env, url));
-        await currentUser(request, env);
-        const file = await env.ASSETS.fetch(request);
-        const res = new Response(file.body, file);
+        if (request.method === 'GET' && (url.pathname === '/welcome' || url.pathname.startsWith('/welcome/'))) return await welcomePage(request, env, url);
+        if (isApi) return send(await api(request, env, url));
+        const user = await currentUser(request, env, guests);
+        let ask = request;
+        if (user.guest) {
+          if (url.pathname === '/app.js') ask = new Request(new URL('/guest.js', url), request);
+          else if (!/^\/(index\.html)?$|^\/(core|theme)\//.test(url.pathname) && !user.files.includes(url.pathname)) throw new Refused(404, 'Not found');
+        }
+        const file = await env.ASSETS.fetch(ask);
+        // The page itself carries the hub's own name. Someone outside never reads it, not even for a second.
+        const shell = user.guest && /^\/(index\.html)?$/.test(url.pathname);
+        const res = new Response(shell ? (await file.text()).replace(/<title>.*?<\/title>/, '<title>Your account</title>').replace(/<h1>.*?<\/h1>/, '<h1></h1>') : file.body, file);
+        if (shell) for (const k of ['Content-Length', 'ETag']) res.headers.delete(k);
         for (const [k, v] of Object.entries(SECURITY)) res.headers.set(k, v);
         return res;
       } catch (e) {
-        if (e instanceof Refused) return isApi ? json({ error: e.message }, e.status) : new Response(e.message, { status: e.status, headers: SECURITY });
+        if (e instanceof Refused) return isApi ? json({ error: e.message }, e.status) : await refusedPage(request, env, e);
         if (/UNIQUE/i.test(String(e))) return json({ error: 'That is already recorded' }, 409);
         console.error('hub error', url.pathname, String(e?.message ?? e).slice(0, 200));
         return json({ error: 'Something went wrong on our side' }, 500);
       }
     },
     // Every ten minutes: carry on a sync that is half way, or start one when the last finished over 20 hours ago.
+    // Once a week the first run makes the backup and stops there, so the two never share one run's limits.
     async scheduled(_event, env) {
+      if (await weeklyBackup(env)) return;
       const ctx = context(reg, env, SYSTEM);
       for (const c of connectors.filter((x) => ready(x, env))) {
         const r = await env.DB.prepare('SELECT state, finished_at FROM connections WHERE name = ?').bind(c.name).first();
-        if (!r?.state && r?.finished_at && Date.now() - Date.parse(r.finished_at) < 20 * 3600000) continue;
+        // The first reading is started by an owner, who checks what is already typed by hand.
+        if (!r) continue;
+        if (!r.state && r.finished_at && Date.now() - Date.parse(r.finished_at) < 20 * 3600000) continue;
         for (let i = 0; i < 3; i += 1) if (!(await step(ctx, c)).more) break;
       }
     },

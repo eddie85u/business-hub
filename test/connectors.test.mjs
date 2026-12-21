@@ -18,6 +18,9 @@ test('Alegra documents become our shapes', () => {
   const a = translate.invoices([i], opts);
   assert.deepEqual([a.invoices[0].number, a.invoices[0].status, a.invoices[0].currency, a.invoices[0].local.per], ['A-520', 'sent', 'USD', 4000]);
   assert.deepEqual([a.payments[0].invoice, a.payments[0].amount, a.payments[0].direction], ['invoice:1', 9, 'in']);
+  // Closed and nothing paid: a credit note cancelled it. Closed and paid, or with an advance, is paid.
+  const closed = (o) => translate.invoices([{ ...i, status: 'closed', payments: [], ...o }], opts).invoices[0].status;
+  assert.deepEqual([closed({ totalPaid: 0, balance: 0 }), closed({ totalPaid: 609 }), closed({ totalPaid: 0, totalAdvances: 609 }), closed({ totalPaid: undefined })], ['void', 'paid', 'paid', 'paid']);
   // A bill with two categories and tax on top: two costs that add up to its total, and its payment shared the same way.
   const b = { id: '7', date: '2026-11-02', dueDate: '2026-11-12', status: 'closed', provider: { id: '1', name: 'Office Co' }, total: 1190, payments: [{ id: '3', date: '2026-11-10', amount: 1190, status: 'open' }], purchases: { categories: [{ id: '1', name: 'Rent', total: 700 }, { id: '2', name: 'Cleaning', total: 300 }] } };
   const c = translate.bills([b], opts);
@@ -31,10 +34,13 @@ test('Alegra documents become our shapes', () => {
 
 test('it reads page by page, stops at old documents and says what went wrong', async () => {
   const page = (start, date) => Array.from({ length: 30 }, (_, i) => ({ id: String(start + i), date, dueDate: date, status: 'open', client: { id: '1', name: 'A' }, total: 1 }));
-  const ask = (list, status = 200) => alegra.page({ step: 'invoices', start: 30, since: '2026-01-01', today: '2026-12-16', env: keys, settings: { alegra_currency: 'COP' }, fetch: async (url, { headers }) => { ask.url = url; ask.auth = headers.Authorization; return Response.json(list, { status }); } });
+  const ask = (list, status = 200, env = keys) => alegra.page({ step: 'invoices', start: 30, since: '2026-01-01', today: '2026-12-16', env, settings: { alegra_currency: 'COP' }, fetch: async (url, { headers }) => { ask.url = url; ask.auth = headers.Authorization; return Response.json(list, { status }); } });
   assert.equal((await ask(page(1, '2026-05-01'))).next, 60);
   assert.ok(ask.url.startsWith('https://api.alegra.com/api/v1/invoices?start=30&limit=30'));
   assert.equal(atob(ask.auth.slice(6)), 'a@b.co:secret-token');
+  // The new kind of key goes alone, without the email.
+  await ask([], 200, { ...keys, ALEGRA_TOKEN: 'eyJhbGci.eyJleHAi.c2ln\n' });
+  assert.equal(ask.auth, 'Bearer eyJhbGci.eyJleHAi.c2ln');
   const old = await ask(page(1, '2025-05-01'));
   assert.deepEqual([old.next, old.items.invoices.length], [null, 0]);
   await assert.rejects(ask({}, 401), /refused the key/);
@@ -99,6 +105,20 @@ test('the key never leaves the server, and a failed sync carries on later', asyn
   for (const k of ['connectors', 'settings', 'held']) assert.ok(!(k in lead.data), k);
   const { call: noKey } = await hub();
   assert.equal((await noKey('owner@x.co', 'POST', '/api/sync', { name: 'alegra' })).status, 409);
+});
+
+test('an owner starts the first reading, and an invoice typed by hand is not counted twice', async () => {
+  const one = { id: '9', numberTemplate: { fullNumber: 'FE4' }, client: { id: '1', name: 'Acme' }, date: '2026-12-01', dueDate: '2026-12-09', status: 'open', total: 900 };
+  const { call, all, db, worker, env } = await hub({ settings: { alegra_currency: 'USD' }, env: { ...keys, FETCH: async (u) => Response.json(u.includes('/invoices') ? [one] : []) } });
+  await worker.scheduled({}, env);
+  assert.equal(all('SELECT count(*) AS n FROM connections')[0].n, 0, 'a key alone starts nothing');
+  db.sql.exec("INSERT INTO invoices (client_id, period, number, amount_cents, status) VALUES (1, '2026-12', 'FE4', 50000, 'sent'), (1, '2026-12', 'FE4', 40000, 'sent')");
+  await sync(call);
+  assert.equal(all('SELECT sum(amount_cents) AS n FROM invoices')[0].n, 90000);
+  assert.match(all('SELECT reason FROM held')[0].reason, /FE4 is already typed by hand/);
+  db.sql.exec('DELETE FROM invoices');
+  await sync(call);
+  assert.deepEqual([all('SELECT sum(amount_cents) AS n FROM invoices')[0].n, all('SELECT count(*) AS n FROM held')[0].n], [90000, 0]);
 });
 
 test('the invented company of the demo adds up, on any day', async () => {

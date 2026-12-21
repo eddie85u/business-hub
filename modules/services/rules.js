@@ -1,4 +1,5 @@
 // Seats: a person or a team working for a client, for a fixed monthly fee or by the hour. And what each person earns.
+import { payer } from '../../core/names.js';
 import { addDays, addMonths, dayOf, daysBetween, monthEnd, monthStart, nextMonth } from '../../core/dates.js';
 
 // The next renewal on or after today, and the last day to announce a fee change for it.
@@ -48,7 +49,7 @@ export const payDate = (term, month) => dayOf(term.pay_month === 'month after' ?
 
 // What the seats and the people bring to the forecast of a month.
 export const forecastLines = (month, d) => [
-  ...(d.engagements ?? []).map((s) => ({ kind: 'revenue', key: `client:${s.client_id}`, name: d.clients.find((c) => c.id === s.client_id)?.name ?? '?', amount: feeForMonth(s, month), monthly: s.end_date ? 0 : s.fee_cents, from: s.role, seat: s.id, cash: addDays(issueDate(s, month), PAY_DAYS) })),
+  ...(d.engagements ?? []).map((s) => ({ kind: 'revenue', key: `client:${payer(d.clients, s.client_id)}`, name: d.clients.find((c) => c.id === payer(d.clients, s.client_id))?.name ?? '?', amount: feeForMonth(s, month), monthly: s.end_date ? 0 : s.fee_cents, from: s.role, seat: s.id, cash: addDays(issueDate(s, month), PAY_DAYS) })),
   ...(d.pay_terms ?? []).map((t) => {
     const usual = t.basis === HOURLY ? Math.round(t.amount_cents * (t.hours_month ?? 0)) : t.amount_cents;
     return { kind: 'direct cost', key: `person:${t.person_id}`, name: d.people.find((p) => p.id === t.person_id)?.name ?? '?', amount: payBill({ ...t, basis: 'fixed', amount_cents: usual }, month, d)?.amount ?? 0, from: 'Pay', cash: payDate(t, month) };

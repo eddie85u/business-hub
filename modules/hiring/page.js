@@ -22,7 +22,7 @@ async function move(c, stage_id, before_id = null) {
   try {
     await api('POST', '/api/move-candidate', { id: c.id, stage_id, before_id, reason });
     if (changed) toast(`${c.name}: moved to ${to.name}`);
-  } catch (e) { toast(e.message); }
+  } catch (e) { toast(e.message, 'bad'); }
   await refresh();
   if (to.outcome === 'hired' && changed) panel(c.id);
 }
@@ -65,6 +65,6 @@ function panel(id) {
 }
 
 export default {
-  pages: () => [{ id: 'hiring', name: 'Hiring', show: () => staff(), draw: hiringPage }],
+  pages: () => [{ id: 'hiring', name: 'Hiring', group: 'Team', show: () => staff(), draw: hiringPage }],
   todos: () => active().filter((c) => c.next_date).map((c) => ({ date: c.next_date, text: c.next_step ?? c.name, why: `${c.name}, ${about(c)}`, go: () => panel(c.id) })),
 };

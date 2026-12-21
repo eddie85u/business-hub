@@ -1,12 +1,25 @@
 // Account reviews: the plan, both surveys, the path each review takes and its actions.
 import { addDays, daysBetween } from '../../core/dates.js';
 import { S, add, api, attempt, can, copy, day, gauges, get, h, has, label, openForm, refresh, rows, section, soon, staff, stat, tag, toast, today, when } from '../../core/kernel.js';
-import { internalOn, path, steps } from './rules.js';
+import { internalOn, newcomer, path, steps } from './rules.js';
 
 const unhappy = (t) => (t.seat_score && t.seat_score <= 6) || t.workload === 'no es sostenible';
 // What the team lets us tell the client. With no clear yes it stays between us.
 const sharable = (team) => team.filter((t) => t.for_client && t.share_ok === 'sí').map((t) => t.for_client).join('\n');
 const PATHS = { fix: ['Fix', 'bad', 'Only the problem and the plan. Nothing to sell on this call.'], steady: ['Steady', 'warn', 'Improvements first. Offer something only if it solves what they raised.'], grow: ['Grow', 'good', 'Ask for a testimonial or referral, and offer the next step.'] };
+// Says which other reviews moved along with one.
+const dates = () => new Map(rows('reviews').map((r) => [r.id, r.due_date]));
+const tellMoved = (was, id) => { const also = rows('reviews').filter((r) => r.id !== id && was.has(r.id) && was.get(r.id) !== r.due_date); if (also.length) toast(`Saved. Also moved: ${also.map((r) => `${r.kind} to ${day(r.due_date)}`).join(', ')}`); };
+const edit = (r, title) => { const was = dates(); openForm('reviews', r, title, () => tellMoved(was, r.id)); };
+// Closing asks for the day it really happened: today, unless it was held on its date or just after.
+const close = (r) => { const late = daysBetween(r.due_date, today); edit({ ...r, status: 'done', due_date: late >= 0 && late <= 3 ? r.due_date : today }, 'Close the review'); };
+function newcomerNote(c) {
+  const n = can('reviews') && newcomer(S.data, c.id, today);
+  if (!n) return null;
+  const go = attempt(async () => { const was = dates(); await api('PUT', `/api/rows/reviews/${n.review.id}`, { ...n.review, due_date: n.due }); await refresh(); toast(`Moved to ${day(n.due)}`); tellMoved(was, n.review.id); });
+  return h('div', { class: 'note newcomer' }, h('p', {}, h('b', {}, `${get('people', n.person_id)?.name} ${n.since > today ? 'starts' : 'is new'} at ${c.name} ${n.since > today ? 'on' : 'since'} ${day(n.since)}. `), `Their first 30 days end on ${day(n.due)}.${n.review ? ` The ${n.review.kind} review is on ${day(n.review.due_date)}, too early to judge their work. The later ones move too.` : ' No review is planned around then.'}`),
+    n.review ? h('button', { onclick: go }, `Move it to ${day(n.due)}`) : h('button', { onclick: () => openForm('reviews', { client_id: c.id, kind: '30-day', due_date: n.due, status: 'planned' }) }, `Plan one for ${day(n.due)}`));
+}
 function reviewCard(r) {
   const client = rows('client_surveys').filter((s) => s.review_id === r.id);
   const team = rows('team_surveys').filter((s) => s.review_id === r.id);
@@ -18,10 +31,10 @@ function reviewCard(r) {
   const advance = attempt(async () => { await api('PUT', `/api/rows/reviews/${r.id}`, { ...r, status: now.status }); await refresh(); toast(`${now.name} done`); });
   const ready = sharable(team);
   return h('article', { class: 'panel' },
-    h('div', { class: 'head' }, h('h3', {}, `${get('clients', r.client_id)?.name}: ${r.kind}`), h('div', { class: 'buttons' }, h('button', { class: 'primary', onclick: attempt(async () => copy((await api('GET', `/api/review/${r.id}`)).text)) }, 'Copy review packet'), can('reviews') && h('button', { onclick: () => openForm('reviews', r) }, 'Edit'))),
+    h('div', { class: 'head' }, h('h3', {}, `${get('clients', r.client_id)?.name}: ${r.kind}`), h('div', { class: 'buttons' }, h('button', { onclick: attempt(async () => copy((await api('GET', `/api/review/${r.id}`)).text)) }, 'Copy review packet'), can('reviews') && h('button', { onclick: () => edit(r) }, 'Edit'))),
     r.outcome && h('p', {}, `Outcome: ${r.outcome}`),
     h('ol', { class: 'review-steps' }, plan.map((s) => h('li', { class: s.done ? 'past' : s.now ? (s.date < today ? 'next late' : 'next') : '', 'aria-current': s.now ? 'step' : null }, h('b', {}, s.name), h('span', {}, s.done ? 'Done' : s.now ? `${day(s.date)}, ${when(s.date)}` : day(s.date))))),
-    now && can('reviews') && h('p', {}, h('button', { onclick: now.status === 'done' ? () => openForm('reviews', { ...r, status: 'done' }, 'Close the review') : advance }, `${now.name}: mark as done`)),
+    now && can('reviews') && h('p', {}, h('button', { class: 'primary', onclick: now.status === 'done' ? () => close(r) : advance }, `${now.name}: mark as done`)),
     h('div', { class: 'tracks' },
       h('div', {}, h('h4', {}, 'Internal, first'), has('team_surveys') ? [team.length ? team.map((t) => h('div', { class: 'answers' }, h('button', { class: 'small', onclick: () => openForm('team_surveys', t) }, get('people', t.person_id)?.name), ` load: ${t.workload ?? '?'}`, gauges([['The seat', t.seat_score], ['Us', t.company_score]]))) : h('p', { class: 'muted' }, 'No answers yet.'), low.length > 0 && h('p', { class: 'note' }, 'Talk to them this week, before the client call.'), add('team_surveys', 'Add team answers', { review_id: r.id, date: today })] : h('p', { class: 'muted' }, 'Only owners read the team answers.')),
       h('div', {}, h('h4', {}, 'Client, after'), client.length ? [h('p', {}, tag(`${name} path`, tone), ` ${hint}`), client.map((s) => h('div', { class: 'answers' }, h('button', { class: 'small', onclick: () => openForm('client_surveys', s) }, s.respondent), gauges([['Overall', s.overall], ['The person', s.person_score], ['The company', s.company_score]])))] : h('p', { class: 'muted' }, 'No answers yet. Without a score, treat it as Steady at best.'), add('client_surveys', 'Add client answers', { review_id: r.id, date: today }))),
@@ -32,14 +45,14 @@ function reviewCard(r) {
 const open = () => rows('reviews').filter((x) => x.status !== 'done').sort((a, b) => a.due_date.localeCompare(b.due_date));
 function reviewsPage() {
   const done = rows('reviews').filter((x) => x.status === 'done').sort((a, b) => b.due_date.localeCompare(a.due_date));
-  return [section('Coming up', add('reviews', 'Add review', { kind: 'quarterly', status: 'planned' }), open().map(reviewCard), !open().length && h('p', { class: 'muted' }, 'None planned.')),
+  return [section('Coming up', add('reviews', 'Add review', { kind: 'quarterly', status: 'planned' }), rows('clients').map(newcomerNote).filter(Boolean), open().map(reviewCard), !open().length && h('p', { class: 'muted' }, 'None planned.')),
     done.length ? h('details', { class: 'fold' }, h('summary', {}, `Done (${done.length})`), done.map(reviewCard)) : null];
 }
 
 export default {
   labels: { reviews: (x) => `${get('clients', x.client_id)?.name ?? '?'} ${x.kind}, ${day(x.due_date)}` },
-  formNote: (entity) => entity === 'team_surveys' && ['Tus respuestas solo las leen los dueños de la empresa. Al cliente solo le contamos lo que necesitas de él, y solo si marcas que sí.'],
-  pages: () => [{ id: 'reviews', name: 'Reviews', show: () => staff(), draw: reviewsPage }],
+  formNote: (entity) => (entity === 'reviews' ? ['If you move the client review, the later ones of that client move the same number of days, so the time between them stays. When you close it, put the day it really happened.'] : entity === 'team_surveys' && ['Tus respuestas solo las leen los dueños de la empresa. Al cliente solo le contamos lo que necesitas de él, y solo si marcas que sí.']),
+  pages: () => [{ id: 'reviews', name: 'Reviews', group: 'Clients', show: () => staff(), draw: reviewsPage }],
   stats: () => { const [next] = open(); return staff() && [stat(next ? day(next.due_date) : 'None', next ? `next review: ${get('clients', next.client_id)?.name}` : 'reviews planned', next ? soon(next.due_date) : '')]; },
   actionButton: () => add('actions', 'Add action'),
   timeline: (c, from, to) => [{ name: 'Reviews', marks: rows('reviews').filter((x) => x.client_id === c.id).flatMap((x) => { const ours = steps(x)[1]; return [!ours.done && { date: ours.date, soft: true, text: 'internal' }, { date: x.due_date, done: x.status === 'done', text: `${x.kind}, ${day(x.due_date)}` }]; }).filter((x) => x && x.date >= from && x.date <= to) }],
@@ -62,6 +75,7 @@ export default {
     if (!staff()) return [];
     const go = () => { location.hash = '#reviews'; };
     const out = rows('actions').filter((x) => x.status === 'open').map((a) => ({ date: a.due_date ?? today, text: a.title, why: [get('clients', a.client_id)?.name, a.owner].filter(Boolean).join(', '), go: () => openForm('actions', a) }));
+    for (const c of rows('clients')) { const n = can('reviews') && newcomer(S.data, c.id, today); if (n && daysBetween(n.since, today) <= 14) out.push({ date: today, text: `${c.name}: new person, check the review date`, why: `${get('people', n.person_id)?.name} since ${day(n.since)}. Their first 30 days end on ${day(n.due)}`, go }); }
     // The step that comes next, and always the client's date once it is near.
     for (const x of open()) {
       const name = get('clients', x.client_id)?.name;

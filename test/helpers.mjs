@@ -5,9 +5,10 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 import { writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { build } from '../build.mjs';
 
-export const ALL = ['financials', 'crm', 'services', 'month-end', 'time', 'workload', 'reviews', 'documents', 'hiring', 'guides'];
+export const ALL = ['home', 'financials', 'crm', 'services', 'month-end', 'time', 'workload', 'reviews', 'documents', 'files', 'portal', 'hiring', 'guides', 'pending', 'ai'];
 // Builds a hub with these modules, the way a real one is built, and loads its server and tables.
 const made = new Map();
 async function built(modules, settings) {
@@ -19,7 +20,7 @@ async function built(modules, settings) {
     writeFileSync(join(dir, 'hub.config.js'), `export default ${JSON.stringify({ title: 'Test', modules, connectors: modules.includes('financials') ? ['alegra'] : [], settings })};`);
     await build(join(dir, 'hub.config.js'), dir);
     const tables = readdirSync(join(dir, 'migrations')).sort().map((f) => readFileSync(join(dir, 'migrations', f), 'utf8')).join('\n');
-    made.set(key, { worker: (await import(pathToFileURL(join(dir, 'worker.js')))).default, tables });
+    made.set(key, { worker: (await import(pathToFileURL(join(dir, 'worker.js')))).default, ai: existsSync(join(dir, 'ai.js')) ? (await import(pathToFileURL(join(dir, 'ai.js')))).default : null, tables });
   }
   return made.get(key);
 }
@@ -30,13 +31,23 @@ function makeDb(tables) {
   sql.exec(tables);
   const count = { queries: 0 };
   const prepare = (q, args = []) => ({
+    q,
     bind: (...a) => prepare(q, a),
     all: async () => { count.queries += 1; return { results: sql.prepare(q).all(...args).map((r) => ({ ...r })) }; },
     first: async () => { count.queries += 1; const r = sql.prepare(q).get(...args); return r ? { ...r } : null; },
     run: async () => { count.queries += 1; return sql.prepare(q).run(...args); },
   });
-  const batch = async (list) => { sql.exec('BEGIN'); try { for (const s of list) await s.run(); sql.exec('COMMIT'); } catch (e) { sql.exec('ROLLBACK'); throw e; } };
+  // Like D1: one call for the whole list, and a reading statement answers with its rows.
+  const batch = async (list) => { const out = []; sql.exec('BEGIN'); try { for (const s of list) out.push(/^\s*SELECT/i.test(s.q) ? await s.all() : await s.run()); sql.exec('COMMIT'); } catch (e) { sql.exec('ROLLBACK'); throw e; } count.queries += 1 - list.length; return out; };
   return { prepare, batch, sql, count };
+}
+
+// Just enough of R2: what was put, by name.
+export function makeBucket() {
+  const kept = new Map();
+  const bytes = (v) => (typeof v === 'string' ? new TextEncoder().encode(v) : new Uint8Array(v));
+  return { kept, put: async (k, v) => { kept.set(k, bytes(v)); }, get: async (k) => (kept.has(k) ? { body: kept.get(k), text: async () => new TextDecoder().decode(kept.get(k)) } : null), head: async (k) => (kept.has(k) ? { key: k } : null),
+    list: async ({ prefix = '' } = {}) => ({ objects: [...kept.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key })) }), delete: async (k) => { for (const one of [k].flat()) kept.delete(one); } };
 }
 
 // Stand-in for Cloudflare Access: the hub fetches its public keys from here, as it does live.
@@ -67,17 +78,17 @@ const ROWS = {
   financials: "INSERT INTO costs (month, label, person_id, kind, amount_cents) VALUES ('2026-12', 'Ana pay', 1, 'direct cost', 98765);",
 };
 export async function hub({ modules = ALL, settings = {}, env: more = {}, rows = true } = {}) {
-  const { worker, tables } = await built(modules, settings);
+  const { worker, ai, tables } = await built(modules, settings);
   const db = makeDb(tables);
   if (rows) for (const m of ['core', ...modules]) if (ROWS[m]) db.sql.exec(ROWS[m]);
-  const env = { DB: db, ACCESS_TEAM_DOMAIN: 'team.test', ACCESS_AUD: 'hub', ASSETS: { fetch: async () => new Response('page') }, ...more };
+  const env = { DB: db, ACCESS_TEAM_DOMAIN: 'team.test', ACCESS_AUD: 'hub', ASSETS: { fetch: async () => new Response('page') }, FILES: makeBucket(), ...more };
   const call = async (email, method, path, body, { headers = {}, env: extra = {}, host = 'https://hub.test' } = {}) => {
     const h = { ...(email ? { 'Cf-Access-Jwt-Assertion': await token(email) } : {}), ...(method === 'GET' ? {} : { Origin: host, 'Content-Type': 'application/json' }), ...headers };
-    const res = await worker.fetch(new Request(`${host}${path}`, { method, headers: h, body: method === 'GET' ? undefined : JSON.stringify(body ?? {}) }), { ...env, ...extra });
+    const res = await worker.fetch(new Request(`${host}${path}`, { method, headers: h, body: method === 'GET' ? undefined : body instanceof Uint8Array ? body : JSON.stringify(body ?? {}) }), { ...env, ...extra });
     const text = await res.text();
     let data;
     try { data = JSON.parse(text); } catch { data = null; }
     return { status: res.status, text, data, headers: res.headers };
   };
-  return { db, env, call, worker, all: (q) => db.sql.prepare(q).all().map((r) => ({ ...r })) };
+  return { db, env, call, worker, ai, all: (q) => db.sql.prepare(q).all().map((r) => ({ ...r })) };
 }

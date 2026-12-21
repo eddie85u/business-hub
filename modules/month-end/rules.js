@@ -1,5 +1,6 @@
 // The list of a month: what to invoice (in) and what to pay (out), each with how it was worked out and whether it is done.
 import { addDays, dayOf, monthEnd, nextMonth } from '../../core/dates.js';
+import { payer } from '../../core/names.js';
 import { planned } from '../financials/rules.js';
 import { HOURLY, issueDate, payBill, payDate, seatBill } from '../services/rules.js';
 
@@ -21,6 +22,8 @@ function pair(lines, docs) {
   else if (open.length > 1 && free().length === 1 && Math.abs(open.reduce((t, l) => t + (l.amount ?? 0), 0) - free()[0].amount_cents) <= 100) { const [d] = free(); for (const l of open) { l.doc = d; l.together = true; } left.delete(d); }
   for (const l of lines) if (!l.doc) l.maybe = [...left].map((d) => ({ name: d.number ?? d.label, amount: d.amount_cents }));
 }
+// What someone wrote down about the real payment. All of it is typed, none of it is worked out.
+const paidHow = (m) => ({ paid_on: m?.paid_on ?? null, local_cents: m?.local_cents ?? null, paid_from: m?.paid_from ?? null });
 const byKey = (list, f) => { const out = new Map(); for (const x of list) out.set(f(x), [...(out.get(f(x)) ?? []), x]); return out; };
 
 export function monthList(month, d) {
@@ -29,7 +32,8 @@ export function monthList(month, d) {
   const waits = (b, f) => (b.basis === HOURLY ? Math.round((d.waiting ?? []).filter(f).reduce((t, w) => t + w.hours, 0) * 100) / 100 : 0);
   for (const s of d.engagements ?? []) {
     const b = seatBill(s, month, d);
-    if (b) out.push({ key: `seat:${s.id}`, side: 'in', who: find(d.clients, s.client_id)?.name ?? '?', what: s.role, amount: b.amount, how: b, date: addDays(issueDate(s, month), b.basis === HOURLY ? 1 : 0), seat: s.id, group: s.client_id, waiting: waits(b, (w) => w.engagement_id === s.id) });
+    const pays = payer(d.clients, s.client_id);
+    if (b) out.push({ key: `seat:${s.id}`, side: 'in', who: find(d.clients, pays)?.name ?? '?', what: pays === s.client_id ? s.role : `${find(d.clients, s.client_id)?.name}, ${s.role}`, amount: b.amount, how: b, date: addDays(issueDate(s, month), b.basis === HOURLY ? 1 : 0), seat: s.id, group: pays, waiting: waits(b, (w) => w.engagement_id === s.id) });
   }
   for (const t of d.pay_terms ?? []) {
     const b = payBill(t, month, d);
@@ -54,13 +58,13 @@ export function monthList(month, d) {
     marks.delete(l.key);
     const found = doc && { name: doc.number ?? doc.label, amount: doc.amount_cents, status: doc.status };
     const ready = Boolean(doc && (l.side === 'in' ? ['sent', 'paid'] : ['paid']).includes(doc.status));
-    return { ...l, found: found ?? null, ready, done: ready || mark?.done === 1, ticked: mark?.done === 1, by: mark?.by_name ?? null, at: mark?.at ?? null, note: mark?.note ?? null,
+    return { ...l, found: found ?? null, ready, done: ready || mark?.done === 1, ticked: mark?.done === 1, by: mark?.by_name ?? null, at: mark?.at ?? null, note: mark?.note ?? null, ...paidHow(mark),
       // Ticked for one amount, and the contract or the hours say another one now.
       was: mark?.done === 1 && mark.amount_cents !== l.amount ? mark.amount_cents : null,
       off: found && !l.together && l.amount !== null && Math.abs(found.amount - l.amount) > 100 ? found.amount - l.amount : null };
   }).sort((a, b) => a.date.localeCompare(b.date) || a.who.localeCompare(b.who));
   // Ticked or noted lines whose contract no longer covers the month.
-  const gone = [...marks.values()].filter((x) => x.done === 1 || x.note).map((x) => ({ side: x.side, label: x.label, done: x.done === 1, note: x.note, amount: x.amount_cents }));
+  const gone = [...marks.values()].filter((x) => x.done === 1 || x.note).map((x) => ({ side: x.side, label: x.label, done: x.done === 1, note: x.note, amount: x.amount_cents, ...paidHow(x) }));
   // People working that month with no pay set.
   const active = (a) => a.start_date <= monthEnd(month) && (!a.end_date || a.end_date >= `${month}-01`);
   const unset = [...new Set((d.assignments ?? []).filter(active).map((a) => a.person_id))].filter((id) => !out.some((l) => l.group === `person:${id}`)).map((id) => find(d.people, id)?.name);

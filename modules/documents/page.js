@@ -1,6 +1,6 @@
 // Documents: what is still to finish, what waits for a signature, what is signed. One page per document: the blanks on one side, the paper on the other.
 import { markdown } from '../../core/md.js';
-import { S, api, at, attempt, closeDialog, copy, day, get, h, has, owner, refresh, rows, section, show, tag, toast, today } from '../../core/kernel.js';
+import { S, api, at, attempt, back, closeDialog, copy, day, get, h, has, owner, refresh, rows, section, show, tag, toast, today } from '../../core/kernel.js';
 
 const STATUS = { draft: ['draft', 'warn'], final: ['ready to sign', ''], signed: ['signed', 'good'], cancelled: ['cancelled', ''] };
 const FROM = { deal: 'from the deal', client: 'from the client', candidate: 'from the candidate', person: 'from the person', us: 'from Setup', same: 'from their other documents', signed: 'from the signed one', today: 'today', auto: 'made for you' };
@@ -10,7 +10,7 @@ const go = (id) => { closeDialog(); location.hash = `#documents/${id}`; };
 
 function listPage() {
   const all = [...rows('documents')].reverse();
-  const list = (some, empty) => (some.length ? h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ['Document', 'For', 'Number', 'Status', 'Date', ''].map((t) => h('th', {}, t)))), h('tbody', {}, some.map((d) => h('tr', {}, h('td', {}, d.title), h('td', {}, who(d)), h('td', {}, d.number ?? ''), h('td', {}, badge(d)), h('td', {}, day(d.signed_on ?? d.final_on ?? d.made_on)), h('td', { class: 'end' }, h('button', { class: 'small', onclick: () => go(d.id) }, 'Open'))))))) : h('p', { class: 'muted' }, empty));
+  const list = (some, empty) => (some.length ? h('div', { class: 'scroll' }, h('table', { class: 'rows' }, h('thead', {}, h('tr', {}, ['Document', 'For', 'Number', 'Status', 'Date', ''].map((t) => h('th', {}, t)))), h('tbody', {}, some.map((d) => h('tr', {}, h('td', {}, d.title), h('td', { 'data-th': 'For' }, who(d)), h('td', { 'data-th': 'Number' }, d.number ?? ''), h('td', {}, badge(d)), h('td', { 'data-th': 'Date' }, day(d.signed_on ?? d.final_on ?? d.made_on)), h('td', { class: 'end' }, h('button', { class: 'small', 'aria-label': `Open ${d.title}, ${who(d)}`, onclick: () => go(d.id) }, 'Open'))))))) : h('p', { class: 'muted' }, empty));
   const of = (status) => all.filter((d) => d.status === status);
   return [h('p', { class: 'muted' }, 'A draft appears here by itself when a deal is won or someone is hired. You check it, print it and send it: nothing leaves the hub alone.'),
     section('To finish', null, list(of('draft'), 'Nothing to finish. To start one by hand, open its deal, client or candidate.')),
@@ -58,7 +58,7 @@ async function onePage(id) {
   };
   const form = d.status === 'draft' && h('div', { class: 'doc-form' }, h('p', { class: 'muted' }, 'Filled in from the hub. What you write here wins, only in this document, and saves by itself. Empty it to go back.'), d.fields.map(field));
   paint();
-  return [h('div', { class: 'head no-print' }, h('h2', {}, `${d.title}${d.for ? `: ${d.for}` : ''} `, badge(d)), h('a', { class: 'more', href: '#documents' }, 'All documents')),
+  return [back('documents', 'All documents'), h('div', { class: 'head no-print' }, h('h2', {}, `${d.title}${d.for ? `: ${d.for}` : ''} `, badge(d))),
     d.note && d.status !== 'signed' && h('p', { class: 'note no-print' }, d.note),
     h('div', { class: 'doc' }, h('div', { class: 'no-print' }, state, form), sheet)];
 }
@@ -76,7 +76,7 @@ function papers(links) {
 
 export default {
   labels: { documents: (d) => `${d.title}, ${who(d)}` },
-  pages: () => [{ id: 'documents', name: 'Documents', show: () => owner(), draw: () => (Number(at()[1]) ? onePage(Number(at()[1])) : listPage()) }],
+  pages: () => [{ id: 'documents', name: 'Documents', group: 'Clients', show: () => owner(), draw: () => (Number(at()[1]) ? onePage(Number(at()[1])) : listPage()) }],
   papers,
   todos: () => rows('documents').filter((d) => ['draft', 'final'].includes(d.status)).map((d) => ({ date: d.final_on ?? d.made_on, text: `${d.status === 'draft' ? 'Finish' : 'Get signed'}: ${d.title}, ${who(d)}`, why: d.status === 'draft' ? 'Prepared for you. Check it and make it final' : 'Waiting for the signatures', go: () => go(d.id) })),
   coverage: () => owner() && [{ have: Boolean(S.settings.our_legal_name && S.settings.our_signer), need: 'Your company name and who signs', get: 'NDAs and agreements ready to sign when you win a deal', go: 'setup' }],

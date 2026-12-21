@@ -1,11 +1,14 @@
 // An invented services firm for demos and tests. Never real clients, people or amounts.
 // Every date counts back from today, so a demo never looks old.
-import { addDays, dayOf, monday, monthOf, shiftMonth } from '../core/dates.js';
+import { addDays, dayOf, monday, monthEnd, monthOf, shiftMonth } from '../core/dates.js';
 
 const RATE = 4100; // invented: Colombian pesos for one dollar
 const q = (v) => (v === null || v === undefined ? 'NULL' : typeof v === 'number' ? String(v) : `'${String(v).replaceAll("'", "''")}'`);
 const ins = (table, cols, rows) => `INSERT INTO ${table} (${cols}) VALUES\n${rows.map((r) => `(${r.map(q).join(', ')})`).join(',\n')};`;
 
+// With the client dashboards on, one firm brings two of the clients. The billing system bills the firm.
+const PARTNER = [5, 'Ridge Advisors'];
+const BROUGHT = [3, 4];
 const PAY = { 'Ana Demo': 1200, 'Leo Demo': 1100, 'Carla Demo': 1650, 'Beto Demo': 3000, 'Iris Demo': 1050 };
 // Nora bills and earns by the hour. The same hours feed the hub and the invented billing system.
 const [NORA_RATE, NORA_PAY] = [28, 13];
@@ -107,6 +110,22 @@ export function seed({ today, modules }) {
     out.push(ins('documents', 'id, template, title, number, client_id, deal_id, status, typed, made_on', [
       [1, 'nda', 'Mutual NDA', null, 3, 7, 'draft', '{}', d(-15)], [2, 'agreement', 'Services agreement', 'BRC-8034', 3, 7, 'draft', JSON.stringify({ duties: 'Close the books each month\nCash flow report each week\nReview the work of the clerk' }), d(-15)]]));
   }
+  if (on('files')) {
+    const kb = (n) => n * 1024;
+    const signed = (id, client, kind, title, date, shown, size, state = 'in use') => [id, client, kind, title, date, state, shown, `files/demo-${id}.pdf`, kb(size), `demo-${id}`, date, 'Olivia'];
+    out.push(ins('files', 'id, client_id, kind, title, signed_on, state, shown, file_key, size, sha256, added_on, added_by', [
+      signed(1, 1, 'agreement', 'Services agreement', `${m(-6)}-01`, 'yes', 284), signed(2, 1, 'NDA', 'Mutual NDA', `${m(-7)}-20`, 'yes', 121), signed(3, 1, 'tax form', 'W-9 2026', `${m(-6)}-04`, 'no', 98),
+      signed(4, 2, 'agreement', 'Services agreement', `${m(-4)}-01`, 'yes', 301), signed(5, 2, 'agreement', 'Services agreement, first version', `${m(-5)}-22`, 'no', 296, 'old')]));
+  }
+  if (on('portal') && on('services')) {
+    out.push(ins('cards', 'person_id, line, agreed', [[1, 'English C1. Three years in property accounting.', 'yes'], [3, 'English C1. Certified in AppFolio.', 'yes'], [5, 'English C1. QuickBooks every day.', 'yes'], [6, null, 'no']]));
+    // A partner: the firm that hires us for two of its own clients, and pays.
+    out.push(ins('clients', 'id, name, legal_name, status, contacts', [[PARTNER[0], PARTNER[1], 'Ridge Advisors LLC', 'active', 'Dana Moe, CPA']]), `UPDATE clients SET partner_id = ${PARTNER[0]} WHERE id IN (${BROUGHT});`);
+    out.push(ins('portal_logins', 'id, client_id, name, email, last_seen', [[1, 1, 'Pat Doe', 'pat@demo.test', d(-1)], [2, PARTNER[0], 'Dana Moe', 'dana@demo.test', d(-3)]]));
+    out.push(ins('portal_checks', 'client_id, item, at, author', [1, PARTNER[0]].flatMap((c) => ['billing', 'read', 'agreed', 'list'].map((i) => [c, i, at(-12), 'Olivia'])).concat([[2, 'billing', at(-2), 'Olivia']])));
+    out.push(ins('portal_open', 'client_id, at, author', [[1, at(-11), 'Olivia'], [PARTNER[0], at(-11), 'Olivia']]));
+    out.push(ins('settings', 'key, value', [['portal_name', 'Example Accounting Co'], ['portal_contact', 'Olivia'], ['portal_email', 'olivia@demo.test']]));
+  }
   if (on('services')) {
     const start = { 1: `${m(-6)}-01`, 2: `${m(-4)}-03`, 3: d(-9), 4: `${m(-3)}-01`, 5: `${m(-1)}-12` };
     out.push(ins('engagements', 'id, client_id, role, agreement_no, fee_cents, hours_week, start_date, scope, scope_triggers', [
@@ -117,6 +136,8 @@ export function seed({ today, modules }) {
       [2, 'fixed', PAY['Beto Demo'] * 100, null, start[3], 28, 'same month'], [5, 'by the hour', NORA_PAY * 100, 53, start[4], 5, 'month after'], [6, 'fixed', PAY['Iris Demo'] * 100, null, start[5], 28, 'same month']]));
     const team = [[1, 1, 1, start[1], 40], [2, 2, 3, start[2], 40], [3, 3, 2, start[3], 30], [4, 1, 4, start[1], 8], [5, 2, 4, start[2], 7], [6, 3, 4, start[3], 6], [7, 4, 5, start[4], null], [8, 5, 6, start[5], null]];
     out.push(ins('assignments', 'id, engagement_id, person_id, start_date, hours_week', team));
+    // One invoice to the partner with a line for each of its accounts, as Alegra's own are read once someone ties them to a seat.
+    if (on('portal') && on('financials')) out.push(ins('invoices', 'client_id, engagement_id, period, number, amount_cents, issue_date, due_date, status', [[PARTNER[0], 3, today.slice(0, 7), 'RDG-12', 132000, d(-2), d(5), 'sent'], [PARTNER[0], 5, today.slice(0, 7), 'RDG-12', 230000, d(-2), d(5), 'sent']]));
     // With the timer, the last six weeks come from it and the months before keep the days typed by hand.
     const timer = on('time') ? addDays(monday(today), -42) : today;
     if (on('time')) out.push(...clock({ today, from: timer, team }));
@@ -145,6 +166,37 @@ export function seed({ today, modules }) {
     out.push(ins('team_surveys', 'review_id, person_id, date, seat_score, workload, hours_week, extra_tasks, company_score, for_client, share_ok', [[3, 1, d(-12), 8, 'alta', 45, 'Reporte semanal nuevo', 9, 'Una sola persona para preguntar por las facturas atrasadas', 'sí'], [5, 3, dayOf(m(-3), 28), 6, 'alta', 44, null, 7, null, null], [6, 3, d(-1), 7, 'alta', 43, null, 8, 'Que las facturas lleguen antes del día 25', 'sí']]));
     out.push(ins('actions', 'client_id, review_id, title, owner, due_date, status', [[1, 3, 'Agree a list of included reports', 'Leo', d(6), 'open'], [2, 5, 'Owner statements out by day 5', 'Carla', d(-11), 'done'], [2, 5, 'Check in with Robin before the review', 'Leo', d(7), 'open']]));
   }
+  if (on('pending')) out.push(ins('pendings', 'title, who, detail, advice, due_date, status, answer, why, came_from, important', [
+    ['Sign the Harbor Homes amendment', 'Sam', 'The client signed and sent it back. Our signature line is still empty.', 'Sign the copy they returned, send it, and add it to their signed files.', d(0), 'open', null, 'Without our signature the fee and the notice are not agreed.', 'Found when the signed files were added.', 'no'],
+    ['Which bank balance is too low?', 'Olivia', 'With a minimum, the hub warns you before you get there.', 'One month of pay.', null, 'open', null, 'A late client should not stop the pay of the team.', 'Cash page: the line is empty.', 'yes'],
+    ['One password manager for the team', 'Olivia', 'Some shared logins still live in a spreadsheet.', 'Pick one this month and move them.', d(5), 'open', null, null, null, 'no'],
+    ['Tell Maple about the second person', 'Sam', null, 'A short note before they find out another way.', null, 'open', null, null, null, 'no'],
+    ['Governing law in the new agreement', 'Lawyer', 'The draft leaves it in yellow.', null, null, 'open', null, null, null, 'no'],
+    ['Notice for a seat that ends early', 'Olivia', null, null, null, 'answered', '60 days, as in the other agreements.', null, null, 'no']]));
+  // Tasks shared with the team, and what people wrote on them.
+  if (on('pending')) {
+    out.push(ins('pendings', 'title, who, detail, advice, due_date, status, client_id, person_id, shared, why', [
+      ['Owner statements for Harbor Homes', 'Ana Demo', 'The statements of last month, one for each property.', 'Send them to Pat before the review.', d(3), 'doing', 1, 1, 'yes', 'The client asked for them earlier in the last survey.'],
+      ['Clean the list of vendors', 'Leo Demo', 'Maple has the same vendor written in two or three ways.', 'Join them, and write here the ones you are not sure about.', d(9), 'open', 2, 4, 'yes', null],
+      ['New calendar for month end', 'Ana Demo', null, 'Read it and say if the dates work for you.', null, 'done', 1, 1, 'yes', null]]));
+    const at = (n, hour) => `${d(n)}T${hour}:00.000Z`;
+    out.push(ins('pending_notes', 'pending_id, kind, body, at, author, email', [
+      [2, 'note', 'The bank charges a fee under 5,000. Maybe that is our number?', at(-1, '15:20'), 'Sam', 'sam@demo.test'],
+      [7, 'moved', 'Started it', at(-2, '14:05'), 'Ana', 'ana@demo.test'], [7, 'note', 'Nine of twelve are ready. Pat has to confirm the rent of unit 4.', at(-1, '16:40'), 'Ana', 'ana@demo.test'],
+      [7, 'note', 'I wrote to Pat this morning.', at(0, '13:10'), 'Leo', 'lead@demo.test'], [9, 'moved', 'Marked it done', at(-4, '17:30'), 'Ana', 'ana@demo.test']]));
+  }
+  // Where its owner wants it to be. The hub knows every number but the last one; the next steps are tasks of the list above.
+  if (on('home')) {
+    const to = monthEnd(m(9));
+    out.push(ins('goals', 'id, title, why, measure, unit_name, start_date, start_value, due_date, target_value, moves_1, moves_2, moves_3, status', [
+      ...(on('financials') ? [[1, 'Bill 25,000 a month', 'It pays for a second team lead without touching our savings.', 'revenue', null, monthEnd(m(-6)), 2600, to, 25000, 'seats', 'fee-per-seat', 'clients', 'active'],
+        [2, 'Keep half of every dollar', 'Under that, one slow client takes the profit of a month.', 'gross-margin', null, monthEnd(m(-6)), 11, to, 50, 'cost-per-seat', 'fee-per-seat', null, 'active'],
+        [3, 'Three months of costs in the bank', 'A client that pays late should not be felt by the team.', 'cash', null, d(-60), 9000, to, 45000, 'revenue', 'gross-margin', null, 'active']] : []),
+      ...(on('services') ? [[4, 'No client bigger than half', 'If the biggest one leaves, we keep working.', 'top-client', null, monthEnd(m(-5)), 60, to, 50, 'clients', 'revenue', null, 'active']] : []),
+      [5, 'Publish 24 articles', 'Half of the calls come from people who read us first.', 'typed', 'Articles published', d(-150), 0, addDays(to, -90), 24, null, null, null, 'active']]));
+    out.push(ins('goal_values', 'goal_id, date, value', [[5, d(-120), 2], [5, d(-85), 4], [5, d(-50), 7], [5, d(-8), 10]]));
+    if (on('pending')) out.push(ins('goal_steps', 'goal_id, pending_id', [[3, 2], [4, 4], ...(on('financials') ? [[1, 1], [1, 9]] : [])]));
+  }
   if (on('guides')) out.push(ins('guides', 'title, body', [['How we run a review', 'One call, twenty minutes.\n\n## Before\n- Send the team survey, then meet our own person ten days ahead\n- Send the client survey after that\n- Read the workload of the seat\n\n## On the call\n1. Listen: what works, what to change\n2. Tell them what our team needs\n3. What comes next']]));
   if (on('financials')) {
     out.push(ins('rates', 'month, currency, per_unit', Array.from({ length: 8 }, (_, i) => [m(i - 6), 'COP', RATE])));
@@ -166,8 +218,11 @@ export function seed({ today, modules }) {
   }
   if (on('month-end')) {
     out.push(ins('month_extras', 'id, month, side, who, what, amount_cents, due_date', [[1, m(-1), 'out', 'Leo Demo', 'Bonus for bringing Birch Dental', 15000, dayOf(m(-1), 28)]]));
+    out.push(ins('payees', 'who, legal_name, document, person_id, address, country', [['Ana Demo', 'Ana Maria Demo Perez', 'ID 1.000.000.001', 1, '12 Example Street, Medellin', 'Colombia'], ['Leo Demo', 'Leonardo Demo Ruiz', 'ID 1.000.000.004', 4, null, null]]));
+    if (on('services')) out.push(ins('person_invoices', 'person_id, month, number, date, total_cents, body, made_by, made_at', [[1, m(-1), '001', dayOf(m(-1), 26), PAY['Ana Demo'] * 100, JSON.stringify({ from: { legal_name: 'Ana Maria Demo Perez', document: 'ID 1.000.000.001', address: '12 Example Street, Medellin', country: 'Colombia' }, to: { name: 'Example Accounting Co', tax_id: 'ID 900.000.000', address: 'An invented address' }, lines: [{ what: 'Professional services', amount: PAY['Ana Demo'] * 100 }], currency: 'USD' }), 'Ana', `${dayOf(m(-1), 26)}T15:00:00Z`]]));
+    out.push(ins('month_marks', 'month, line, label, side, done, amount_cents, note, by_name, at, paid_on, local_cents, paid_from', [
+      [m(-1), 'extra:1', 'Leo Demo, Bonus for bringing Birch Dental', 'out', 1, 15000, null, 'Sol', `${dayOf(m(-1), 28)}T16:00:00Z`, dayOf(m(-1), 28), 15000 * RATE, 'Main bank account']]));
     out.push(ins('month_marks', 'month, line, label, side, done, amount_cents, note, by_name, at', [
-      [m(-1), 'extra:1', 'Leo Demo, Bonus for bringing Birch Dental', 'out', 1, 15000, null, 'Sol', `${dayOf(m(-1), 28)}T16:00:00Z`],
       [m(-1), 'seat:4', 'Olive Studio, Bookkeeper', 'in', 0, null, 'Gia wants the list of hours with the invoice.', 'Sol', at(-2)]]));
   }
   return `${out.join('\n')}\n`;
@@ -181,6 +236,7 @@ export function alegra({ today, modules = [] }) {
   const [invoices, bills, payments] = [[], [], []];
   let n = 100;
   const invoice = (who, date, due, total, paidOn) => {
+    if (modules.includes('portal') && modules.includes('services') && BROUGHT.includes(Number(who[0]))) who = PARTNER;
     n += 1;
     const paid = paidOn && paidOn <= today;
     invoices.push({ id: String(n), date, dueDate: due, status: paid ? 'closed' : 'open', client: { id: String(who[0]), name: who[1] }, numberTemplate: { id: '1', prefix: 'D-', number: n }, currency: usd, total, totalPaid: paid ? total : 0, balance: paid ? 0 : total, payments: paid ? [{ id: `9${n}`, number: String(n), date: paidOn, amount: String(total), paymentMethod: 'transfer', status: 'open' }] : [] });

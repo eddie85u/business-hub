@@ -1,23 +1,28 @@
 // Clients, the deals board and the trail.
 import { board, daysIn, needs as push, nextStep, stageEditor, stepper, trail } from '../../core/board.js';
-import { S, add, api, ask, can, closeDialog, count, draw, get, h, has, label, money, openForm, owner, refresh, rows, short, show, slot, soon, staff, stat, table, tag, toast, today, when, day } from '../../core/kernel.js';
+import { S, add, api, ask, at, can, closeDialog, count, draw, get, h, has, label, money, openForm, owner, refresh, rows, short, show, slot, soon, staff, stat, table, tag, toast, today, when, day } from '../../core/kernel.js';
 import { forecastLines } from './rules.js';
 
 
 /* ---------- clients ---------- */
 export const signalRow = (c) => { const list = slot('signals', c); return list.length > 0 && h('div', { class: 'signals' }, list.map(([name, text, tone, go]) => h('a', { class: `signal ${tone}`, href: `#${go}` }, h('span', {}, name), h('b', {}, text)))); };
 function clientCard(c) {
-  return h('article', { class: 'panel' }, h('div', { class: 'head' }, h('h3', {}, c.name, ' ', tag(c.status, c.status === 'active' ? 'good' : '')), can('clients') && h('button', { class: 'small', onclick: () => openForm('clients', c) }, 'Edit')),
-    h('p', { class: 'muted' }, [c.legal_name, c.systems].filter(Boolean).join(' · ')), c.contacts && h('p', { class: 'pre' }, c.contacts), c.status === 'active' && signalRow(c),
+  const served = rows('clients').filter((x) => x.partner_id === c.id);
+  return h('article', { class: 'panel client', id: `client-${c.id}`, tabindex: -1 }, h('div', { class: 'head' }, h('h3', {}, c.name, ' ', tag(c.status, c.status === 'active' ? 'good' : ''), c.partner_id && [' ', tag(`through ${get('clients', c.partner_id)?.name}`)]), h('div', { class: 'buttons' }, slot('clientActions', c), can('clients') && h('button', { class: 'small', 'aria-label': `Edit ${c.name}`, onclick: () => openForm('clients', c) }, 'Edit'))),
+    h('p', { class: 'muted' }, [c.legal_name, c.systems].filter(Boolean).join(' · ')), c.contacts && h('p', { class: 'pre' }, c.contacts), served.length > 0 && h('p', {}, h('b', {}, 'Partner. We serve through them: '), served.map((x) => x.name).join(', ')), c.status === 'active' && signalRow(c),
     slot('clientCard', c), slot('papers', { client_id: c.id }), c.notes && h('details', {}, h('summary', {}, 'Notes'), h('p', { class: 'pre' }, c.notes)), clientTrail(c));
 }
-const clientsPage = () => [
-  h('div', { class: 'head' }, h('h2', {}, 'Clients'), h('div', { class: 'buttons' }, add('clients', 'Add client', { status: 'active' }), slot('clientButtons'))),
+// With more than a few clients the page is long: one tap takes you to the card.
+const jump = (c) => () => { const el = document.getElementById(`client-${c.id}`); el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); el.focus({ preventScroll: true }); };
+const clientsPage = () => { const to = get('clients', Number(at()[1])); if (to) requestAnimationFrame(() => { history.replaceState(null, '', '#clients'); jump(to)(); }); return clientsList(); };
+const clientsList = () => [
+  h('div', { class: 'head' }, h('h2', {}, 'Clients'), h('div', { class: 'buttons' }, slot('clientButtons'), add('clients', 'Add client', { status: 'active' }))),
+  rows('clients').length > 3 && h('div', { class: 'buttons jump', role: 'group', 'aria-label': 'Go to a client' }, rows('clients').map((c) => h('button', { class: 'small', onclick: jump(c) }, c.name))),
   rows('clients').length ? rows('clients').map(clientCard) : h('p', { class: 'muted' }, 'No clients yet.'),
 ];
 function health() {
   const list = rows('clients').filter((c) => c.status === 'active' && slot('signals', c).length);
-  return list.length ? list.map((c) => h('div', { class: 'health' }, h('a', { href: '#clients' }, h('b', {}, c.name)), signalRow(c))) : h('p', { class: 'muted' }, 'Add a client to see it here.');
+  return list.length ? list.map((c) => h('div', { class: 'health' }, h('a', { href: `#clients/${c.id}` }, h('b', {}, c.name)), signalRow(c))) : h('p', { class: 'muted' }, 'No active client yet. ', h('a', { href: '#clients' }, 'Add one in Clients'), '.');
 }
 
 /* ---------- deals: board, panel, stages ---------- */
@@ -38,6 +43,9 @@ const worth = (list) => {
 const newDeal = (stage_id) => openForm('deals', { kind: 'new', billing: 'monthly', stage_id, owner: S.user.name }, null, dealPanel);
 
 function dealsPage() {
+  // A link to one deal (#deals/7) opens it over the board.
+  const to = Number(at()[1]);
+  if (to) requestAnimationFrame(() => { history.replaceState(null, '', '#deals'); if (get('deals', to)) dealPanel(to); });
   const open = openDeals();
   const won = rows('deals').filter((d) => outcome(d) === 'won');
   const weighted = open.map((d) => ({ ...d, amount_cents: Math.round(((d.amount_cents ?? 0) * stageOf(d).win_pct) / 100) }));
@@ -59,7 +67,7 @@ async function move(d, stage_id, before_id = null) {
   try {
     await api('POST', '/api/move-deal', { id: d.id, stage_id, before_id, reason });
     if (changed) toast(`${d.title}: moved to ${to.name}`);
-  } catch (e) { toast(e.message); }
+  } catch (e) { toast(e.message, 'bad'); }
   await refresh();
   if (to.outcome === 'won' && changed) dealPanel(d.id);
 }
@@ -88,7 +96,7 @@ function dealPanel(id) {
     s.outcome === 'won' && h('div', { class: 'note good buttons' }, h('b', {}, 'Won. Now set them up:'), client ? slot('afterWon', d, client) : [h('button', { onclick: makeClient }, 'Create the client'), slot('wonHint')]),
     slot('papers', { deal_id: id, client_id: d.client_id }),
     h('div', { class: 'deal' },
-      h('div', {}, h('dl', {}, fact(d.billing === 'once' ? 'One-time amount' : 'Monthly amount', d.amount_cents && money(d.amount_cents)), fact('Expected cost', owner() && (d.cost_cents ? money(d.cost_cents) : 'Not entered: the forecast shows no cost for it')), fact('Kind', d.kind), fact('Client', client && h('a', { href: '#clients', onclick: closeDialog }, client.name)), fact('Who we talk to', d.contact), fact('Who runs it', d.owner), fact('Came from', d.source), fact('Expected start', day(d.expected_start)), fact('In this stage', daysIn(d) !== null && `${daysIn(d)} day${daysIn(d) === 1 ? '' : 's'}`), fact('Why we lost it', d.lost_reason)),
+      h('div', {}, h('dl', {}, fact(d.billing === 'once' ? 'One-time amount' : 'Monthly amount', d.amount_cents && money(d.amount_cents)), fact('Expected cost', owner() && (d.cost_cents ? money(d.cost_cents) : 'Not entered: the forecast shows no cost for it')), fact('Kind', d.kind), fact('Client', client && h('a', { href: `#clients/${client.id}`, onclick: closeDialog }, client.name)), fact('Who we talk to', d.contact), fact('Who runs it', d.owner), fact('Came from', d.source), fact('Expected start', day(d.expected_start)), fact('In this stage', daysIn(d) !== null && `${daysIn(d)} day${daysIn(d) === 1 ? '' : 's'}`), fact('Why we lost it', d.lost_reason)),
         s.outcome === 'open' && [h('h4', {}, 'Next step'), h('p', {}, d.next_step ?? 'None yet', d.next_date && [' ', tag(when(d.next_date), soon(d.next_date))]), can('deals') && h('button', { class: 'small', onclick: () => nextStep({ ...SHARED, name: d.title }, d, again) }, d.next_step ? 'Done, set the next one' : 'Set a next step')],
         d.notes && [h('h4', {}, 'About this deal'), h('p', { class: 'pre' }, d.notes)]),
       h('div', {}, trail('notes', 'deal_id', id, rows('notes').filter((x) => x.deal_id === id), again)))), true);
@@ -103,8 +111,8 @@ function clientTrail(c) {
 
 export default {
   pages: () => [
-    { id: 'clients', name: 'Clients', show: () => staff(), draw: clientsPage },
-    { id: 'deals', name: 'Deals', show: () => staff(), draw: dealsPage }],
+    { id: 'clients', name: 'Clients', group: 'Clients', show: () => staff(), draw: clientsPage },
+    { id: 'deals', name: 'Deals', group: 'Clients', show: () => staff(), draw: dealsPage }],
   stats: () => has('deals') && [stat(worth(openDeals()), 'in open deals')],
   health: () => has('deals') && [health()],
   todos: () => openDeals().filter((x) => x.next_date).map((d) => ({ date: d.next_date, text: d.next_step ?? d.title, why: d.title, go: () => dealPanel(d.id) })),

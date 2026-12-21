@@ -78,8 +78,8 @@ export default {
     month_notes: { one: 'Explanation', read: OWNER, write: OWNER, fields: [['month', 'month', 'Month', needed], ['line', 'text', 'Line', needed], ['body', 'long', 'What happened', needed]] },
     balances: { one: 'Bank balance', read: OWNER, write: OWNER, fields: [
       ['account', 'text', 'Account', needed], ['date', 'date', 'At the end of', needed], ['amount_cents', 'money', 'Balance', anyMoney], ...synced] },
-    rates: { one: 'Exchange rate', read: OWNER, write: OWNER, fields: [['month', 'month', 'Month', needed], ['currency', 'text', 'Currency (COP)', needed], ['per_unit', 'num', 'Units for one of the hub currency', { required: true, min: 0.000001 }]] },
-    categories: { one: 'Category', read: OWNER, write: OWNER, fields: [['name', 'text', 'Category in the billing system', needed], ['kind', 'pick', 'Counts as', pick(...COST_KINDS)]] },
+    rates: { one: 'Exchange rate', small: true, read: OWNER, write: OWNER, fields: [['month', 'month', 'Month', needed], ['currency', 'text', 'Currency (COP)', needed], ['per_unit', 'num', 'Units for one of the hub currency', { required: true, min: 0.000001 }]] },
+    categories: { one: 'Category', small: true, read: OWNER, write: OWNER, fields: [['name', 'text', 'Category in the billing system', needed], ['kind', 'pick', 'Counts as', pick(...COST_KINDS)]] },
   },
   async before({ Refused }, entity, row) {
     if (entity === 'payments' && row && (row.direction === 'in' ? row.cost_id : row.invoice_id)) throw new Refused(400, 'Money in pays an invoice, money out pays a cost');
@@ -106,7 +106,11 @@ export default {
   // Where synced or imported documents go. The shapes are in connectors/README.md.
   receive: {
     async invoices(ctx, source, list) {
-      const { rows, held, gone } = await sort(ctx, list);
+      const { rows: all, held, gone } = await sort(ctx, list);
+      // The same invoice typed by hand, often in several rows, would count twice. The person decides which one stays.
+      const typed = new Set((await ctx.db.prepare('SELECT DISTINCT number FROM invoices WHERE source IS NULL AND number IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(all.map((r) => r.x.number).filter(Boolean))).all()).results.map((r) => r.number));
+      const rows = all.filter((r) => !typed.has(r.x.number));
+      for (const r of all) if (typed.has(r.x.number)) held.push({ item: r.x, reason: `Invoice ${r.x.number} is already typed by hand. Delete those rows to read it from here` });
       const client = await matchClients(ctx.db, source, rows.map((r) => r.x.client));
       const good = rows.filter((r) => { const ok = Boolean(client(r.x.client)); if (!ok) held.push({ item: r.x, reason: 'It has no client' }); return ok; });
       await upsert(ctx.db, 'invoices', source, good.map(({ x, cents, own }) => ({ external_id: x.external_id, client_id: client(x.client), period: x.date.slice(0, 7), number: x.number ?? null, amount_cents: cents, issue_date: x.date, due_date: x.due_date ?? null, status: x.status, ...own })), ['period']);

@@ -5,26 +5,26 @@ import { Sortable, api, can, closeDialog, get, h, refresh, rows, show, toast, to
 const left = {}; // how far each board was scrolled, kept when it is drawn again
 let dropped = 0; // a drop also fires a click; this tells them apart
 /* items: the record. outcomes: [open, reached, closed]. card(item, stage): what is on it. under(list): a line below the title.
-   move(item, stage_id, before_id), open(item), add(stage_id). */
-export function board({ name, items, stages, outcomes, what, card, open, add, move, under }) {
+   move(item, stage_id, before_id), open(item), add(stage_id). For records without a table of stages: list, in order, and at(item) with its stage; drag: may they move. */
+export function board({ name, items, stages, outcomes, what, card, open, add, move, under, list: some, at = (d) => d.stage_id, drag = can(items) }) {
   const tone = (s) => ['open', 'won', 'lost'][outcomes.indexOf(s.outcome)];
   const draw = (d, s) => {
     const go = () => { if (Date.now() - dropped > 300) open(d); };
     return h('div', { class: 'card', 'data-id': d.id, role: 'button', tabindex: 0, onclick: go, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } } }, card(d, s));
   };
   const lane = (s) => {
-    const list = rows(items).filter((d) => d.stage_id === s.id).sort((a, b) => a.position - b.position || a.id - b.id);
+    const list = some ? some.filter((d) => at(d) === s.id) : rows(items).filter((d) => d.stage_id === s.id).sort((a, b) => a.position - b.position || a.id - b.id);
     const cards = h('div', { class: 'cards', 'data-stage': s.id }, list.map((d) => draw(d, s)));
-    if (can(items)) {
+    if (drag) {
       Sortable.create(cards, { group: name, draggable: '.card', animation: 150, forceFallback: true, fallbackOnBody: true, fallbackTolerance: 4, delay: 180, delayOnTouchOnly: true, ghostClass: 'ghost', scrollSensitivity: 80, bubbleScroll: true,
         onEnd: (e) => {
           dropped = Date.now();
           if (e.from === e.to && e.oldIndex === e.newIndex) return;
           const below = e.item.nextElementSibling;
-          move(get(items, Number(e.item.dataset.id)), Number(e.to.dataset.stage), below ? Number(below.dataset.id) : null);
+          move(get(items, Number(e.item.dataset.id)), stages.find((x) => String(x.id) === e.to.dataset.stage).id, below ? Number(below.dataset.id) : null);
         } });
     }
-    return h('div', { class: `lane ${tone(s)}` }, h('div', { class: 'lane-head' }, h('h3', {}, s.name, ' ', h('span', { class: 'count' }, String(list.length))), can(items) && tone(s) === 'open' && h('button', { class: 'small', 'aria-label': `Add ${what} in ${s.name}`, onclick: () => add(s.id) }, '+')),
+    return h('div', { class: `lane ${tone(s)}` }, h('div', { class: 'lane-head' }, h('h3', {}, s.name, ' ', h('span', { class: 'count' }, String(list.length))), can(items) && add && tone(s) === 'open' && h('button', { class: 'small', 'aria-label': `Add ${what} in ${s.name}`, onclick: () => add(s.id) }, '+')),
       under && h('p', { class: 'muted' }, under(list)), cards);
   };
   const el = h('div', { class: 'board', onscroll: (e) => { left[name] = e.target.scrollLeft; } }, stages.map(lane));
@@ -54,7 +54,7 @@ export function trail(notes, key, id, list, redraw, from = () => '') {
   const send = async (e) => {
     e.preventDefault();
     save.disabled = true;
-    try { await api('POST', `/api/rows/${notes}`, { [key]: id, kind: kind.value, body: text.value }); await refresh(); redraw(); } catch (x) { toast(x.message); } finally { save.disabled = false; }
+    try { await api('POST', `/api/rows/${notes}`, { [key]: id, kind: kind.value, body: text.value }); await refresh(); redraw(); } catch (x) { toast(x.message, 'bad'); } finally { save.disabled = false; }
   };
   return [can(notes) && h('form', { class: 'trail-form', onsubmit: send }, h('label', { for: text.id }, 'Add to the trail'), text, h('div', { class: 'buttons' }, kind, save)),
     list.length ? h('ol', { class: 'trail' }, [...list].sort((a, b) => b.at.localeCompare(a.at) || b.id - a.id).map((x) => h('li', { class: `is-${x.kind}` }, h('small', {}, h('b', {}, KINDS[x.kind]), ` ${stampText(x.at)}, ${x.author}${from(x)}`), h('p', { class: 'pre' }, x.body)))) : h('p', { class: 'muted' }, 'Nothing written yet.')];

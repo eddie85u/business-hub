@@ -20,7 +20,7 @@ A connector reads another system and says what it found in a few common shapes. 
 | `steps` | The lists it reads, in order. Documents before the payments that point at them |
 | `page({ step, start, since, today, env, settings, fetch })` | Reads one page and returns `{ items, next }`. `next` is where the next page starts, or `null` |
 
-The core calls `page` once per request and remembers where it was, so a long history never hits the limits of a free Cloudflare plan. A sync can run twice with no harm: the same `external_id` updates the same row.
+The core calls `page` once per request and remembers where it was, so a long history never hits the limits of a free Cloudflare plan. An owner starts the first sync, on the Setup page; after it, it runs by itself once a day. An invoice whose number is already typed by hand waits, so nothing counts twice. A sync can run twice with no harm: the same `external_id` updates the same row.
 
 For an error people should read, throw `Object.assign(new Error(text), { friendly: text })`. Any other error is logged and shown as "could not be read".
 

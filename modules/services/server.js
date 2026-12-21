@@ -1,7 +1,7 @@
 import { needed, pick } from '../../core/server/fields.js';
 import { hoursWaiting } from '../../core/server/records.js';
 import { upsert } from '../../core/server/sync.js';
-import { same } from '../../core/names.js';
+import { payer, same } from '../../core/names.js';
 import { addDays, monthEnd } from '../../core/dates.js';
 import { HOURLY, PAY_DAYS, forecastLines, issueDate, seatBill } from './rules.js';
 
@@ -95,14 +95,16 @@ export default {
       let made = 0;
       const d = { assignments: await ctx.read('assignments'), worklogs: await ctx.read('worklogs') };
       const waiting = await hoursWaiting(ctx, month);
+      const clients = await ctx.read('clients');
       for (const s of await ctx.read('engagements')) {
         // Hours can still grow until the month is over and every week of it is approved.
         if (s.billing === HOURLY && (monthEnd(month) >= ctx.today || waiting.some((w) => w.engagement_id === s.id))) continue;
         const amount = seatBill(s, month, d)?.amount;
+        const pays = payer(clients, s.client_id);
         // An invoice with no seat may already cover the whole client: leave it to a person.
-        if (!amount || invoices.some((i) => i.engagement_id === s.id || (i.client_id === s.client_id && !i.engagement_id))) continue;
+        if (!amount || invoices.some((i) => i.engagement_id === s.id || (i.client_id === pays && !i.engagement_id))) continue;
         const issue = issueDate(s, month);
-        const row = { client_id: s.client_id, engagement_id: s.id, period: month, amount_cents: amount, issue_date: issue, due_date: addDays(issue, PAY_DAYS), status: 'draft' };
+        const row = { client_id: pays, engagement_id: s.id, period: month, amount_cents: amount, issue_date: issue, due_date: addDays(issue, PAY_DAYS), status: 'draft' };
         const { id } = await ctx.insert('invoices', row);
         await ctx.audit('add', 'invoices', id, null, row);
         made += 1;

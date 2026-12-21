@@ -1,6 +1,7 @@
 import { needed, pick } from '../../core/server/fields.js';
+import { daysBetween } from '../../core/dates.js';
 import { scopeCheck } from '../workload/rules.js';
-import { STATUS, firstReviews, nextQuarterly, path } from './rules.js';
+import { STATUS, firstReviews, moved, nextQuarterly, path } from './rules.js';
 
 const ALL = ['owner', 'lead'];
 const OWN = ['owner', 'lead', 'member'];
@@ -71,7 +72,21 @@ export default {
     reviews: { where: 'client_id IN (SELECT client_id FROM engagements WHERE id IN (SELECT engagement_id FROM assignments WHERE person_id = ?1))' },
     team_surveys: { where: 'person_id = ?1', check: async (ctx, row) => row.person_id === ctx.user.person_id && (await ctx.read('reviews', row.review_id)).length === 1 },
   },
+  before(ctx, entity, row, before) {
+    // Our own meeting, when it had a date of its own, moves with the client's, unless it already happened or got a new date too.
+    if (entity !== 'reviews' || !row || !before || row.due_date === before.due_date) return;
+    if (row.internal_date && row.internal_date === before.internal_date && STATUS.indexOf(before.status) < 2) row.internal_date = moved(before, daysBetween(before.due_date, row.due_date)).internal_date;
+  },
   async after(ctx, entity, row, before, id) {
+    // The later open reviews of that client keep their distance. Correcting the date of a closed one moves nothing.
+    if (entity === 'reviews' && before && before.status !== 'done' && row.client_id === before.client_id && row.due_date !== before.due_date) {
+      const later = (await ctx.read('reviews')).filter((r) => r.client_id === row.client_id && r.id !== id && r.status !== 'done' && r.due_date > before.due_date);
+      for (const r of later) {
+        const to = moved(r, daysBetween(before.due_date, row.due_date));
+        await ctx.db.prepare('UPDATE reviews SET due_date = ?, internal_date = ? WHERE id = ?').bind(to.due_date, to.internal_date, r.id).run();
+        await ctx.audit('change', 'reviews', r.id, { due_date: r.due_date, internal_date: r.internal_date }, to);
+      }
+    }
     // A new seat brings its day-30 and day-60 reviews with it.
     if (entity === 'engagements' && !before) for (const r of firstReviews(row.start_date)) await ctx.insert('reviews', { client_id: row.client_id, ...r });
     // Closing a 60-day or quarterly review plans the next quarterly one.

@@ -20,7 +20,7 @@ export default {
       ['notes', 'long', 'About this deal'], ['lost_reason', 'text', 'If lost, why'],
       ...ORDER] },
     // Changed as one list through /api/stages, so the board always keeps an open, a won and a lost stage.
-    stages: { one: 'Stage', read: ALL, write: [], fields: [
+    stages: { one: 'Stage', small: true, read: ALL, write: [], fields: [
       ['name', 'text', 'Stage', needed], ['outcome', 'pick', 'Counts as', pick('open', 'won', 'lost')],
       ['win_pct', 'int', 'Chance to win %', { required: true, max: 100 }], ['stale_days', 'int', 'Flag after (days)', { required: true, max: 365 }],
       ['position', 'int', 'Order', { auto: true }]] },

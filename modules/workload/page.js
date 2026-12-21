@@ -25,8 +25,9 @@ function scopeCard(s) {
 }
 
 export default {
-  pages: () => [{ id: 'work', name: 'Workload', show: () => staff(), draw: () => [
-    section('Is the work growing?', add('workloads', 'Add a week', { week_start: monday(today) }), liveSeats().length ? liveSeats().map(scopeCard) : h('p', { class: 'muted' }, 'Add a seat to follow its work.')),
+  renamed: () => ({ work: 'scope' }),
+  pages: () => [{ id: 'scope', name: 'Scope', group: 'Team', show: () => staff(), draw: () => [
+    section('Is the work growing?', add('workloads', 'Add a week', { week_start: monday(today) }), liveSeats().length ? liveSeats().map(scopeCard) : h('p', { class: 'muted' }, 'No seats running yet. ', h('a', { href: '#clients' }, 'Add a seat in Clients'), ' to follow its work.')),
     h('details', { class: 'fold' }, h('summary', {}, `Every week logged (${rows('workloads').length})`), loadTable(rows('workloads'))), slot('workPage')] }],
   mine: (assignments) => [section('Work each week', add('workloads', 'Add a week', { week_start: monday(today), engagement_id: assignments[0]?.engagement_id }), loadTable(rows('workloads')))],
   clientCard: (c) => { const seats = rows('engagements').filter((e) => e.client_id === c.id && e.scope); return seats.length > 0 && [h('details', {}, h('summary', {}, 'Scope'), seats.map((s) => [h('h4', {}, s.role), h('p', { class: 'pre' }, s.scope), s.scope_triggers && h('p', { class: 'pre muted' }, `What reopens the fee: ${s.scope_triggers}`)]))]; },
@@ -35,7 +36,7 @@ export default {
     const up = Math.max(0, ...checks.flatMap((x) => x.metrics.map((m) => m.change ?? 0)));
     const grew = checks.some((x) => x.grew);
     const ready = checks.length > 0 && checks.every((x) => x.ready);
-    return checks.length > 0 && [['Scope', grew ? `Growing, up to +${pct(up)}` : ready ? 'In line' : 'Too early to tell', grew ? 'warn' : ready ? 'good' : '', 'work']];
+    return checks.length > 0 && [['Scope', grew ? `Growing, up to +${pct(up)}` : ready ? 'In line' : 'Too early to tell', grew ? 'warn' : ready ? 'good' : '', 'scope']];
   },
   todos() {
     const week = monday(addDays(today, -7));

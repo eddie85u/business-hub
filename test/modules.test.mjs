@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { ALL, hub } from './helpers.mjs';
 import { addMonths, dayOf, shiftMonth, split } from '../core/dates.js';
 import { feeForMonth, renewal } from '../modules/services/rules.js';
-import { firstReviews, internalOn, nextQuarterly, path, steps } from '../modules/reviews/rules.js';
+import { firstReviews, internalOn, newcomer, nextQuarterly, path, steps } from '../modules/reviews/rules.js';
 import { scopeCheck } from '../modules/workload/rules.js';
 
 const clerk = { fee_cents: 240000, start_date: '2026-11-23', term_months: 12, notice_days: 60 };
 const controller = { fee_cents: 620000, start_date: '2026-12-14', term_months: 12, notice_days: 60 };
 
 test('each module works without the ones it does not need', async () => {
-  for (const modules of [['crm'], ['financials'], ['guides'], ['crm', 'financials'], ['services'], ['services', 'reviews'], ['services', 'month-end'], ['services', 'time'], ['services', 'workload', 'crm'], ['documents'], ['hiring'], ['crm', 'documents'], ['hiring', 'documents']]) {
+  for (const modules of [['home'], ['home', 'financials'], ['home', 'services'], ['home', 'pending'], ['crm'], ['financials'], ['guides'], ['crm', 'financials'], ['services'], ['services', 'reviews'], ['services', 'month-end'], ['services', 'time'], ['services', 'workload', 'crm'], ['documents'], ['files'], ['crm', 'files'], ['services', 'portal'], ['services', 'portal', 'files'], ['hiring'], ['crm', 'documents'], ['hiring', 'documents'], ['ai'], ['services', 'ai']]) {
     const { call } = await hub({ modules });
     for (const who of ['owner@x.co', 'lead@x.co', 'ana@x.co']) {
       const r = await call(who, 'GET', '/api/all');
@@ -100,4 +100,32 @@ test('what the team says reaches a lead only through the text an owner prepared'
   assert.equal((await call('owner@x.co', 'PUT', '/api/rows/reviews/1', review)).status, 200);
   assert.ok((await call('lead@x.co', 'GET', '/api/review/1')).text.includes('answers within two days'));
   assert.ok(!(await call('ana@x.co', 'GET', '/api/all')).text.includes('answers within two days'), 'a member does not see it');
+});
+
+test('moving a review moves the later ones the same days, and nothing else', async () => {
+  const { call, db } = await hub();
+  db.sql.exec(`DELETE FROM reviews; INSERT INTO reviews (id, client_id, kind, due_date, status, internal_date) VALUES
+    (1, 1, '30-day', '2027-01-06', 'planned', '2026-12-29'), (2, 1, '60-day', '2027-02-10', 'planned', '2027-02-02'), (3, 1, 'quarterly', '2027-05-12', 'planned', NULL),
+    (4, 2, '30-day', '2027-02-10', 'planned', NULL), (5, 1, 'quarterly', '2027-06-01', 'done', NULL)`);
+  const plan = () => db.sql.prepare('SELECT id, due_date d, internal_date i FROM reviews ORDER BY id').all().map((r) => `${r.id} ${r.d}${r.i ? ` ${r.i}` : ''}`);
+  const row = { client_id: 1, kind: '30-day', due_date: '2027-01-20', internal_date: '2026-12-29', status: 'planned' };
+  assert.equal((await call('lead@x.co', 'PUT', '/api/rows/reviews/1', row)).status, 200);
+  assert.deepEqual(plan(), ['1 2027-01-20 2027-01-12', '2 2027-02-24 2027-02-16', '3 2027-05-26', '4 2027-02-10', '5 2027-06-01']);
+  assert.equal(db.sql.prepare("SELECT count(*) n FROM audit WHERE entity = 'reviews'").get().n, 3, 'each move leaves a trace');
+  // Held five days late: closing it with the real day moves the rest too. Fixing the date afterwards does not.
+  const closed = { ...row, internal_date: '2027-01-12', due_date: '2027-01-25', status: 'done' };
+  await call('lead@x.co', 'PUT', '/api/rows/reviews/1', closed);
+  assert.equal(plan()[1], '2 2027-03-01 2027-02-22');
+  await call('lead@x.co', 'PUT', '/api/rows/reviews/1', { ...closed, due_date: '2027-01-22' });
+  assert.equal(plan()[1], '2 2027-03-01 2027-02-22');
+});
+
+test('someone new in a seat: their first 30 days count again', () => {
+  const d = { engagements: [{ id: 7, client_id: 1 }], assignments: [{ engagement_id: 7, person_id: 1, start_date: '2026-11-23', end_date: '2026-12-06' }, { engagement_id: 7, person_id: 2, start_date: '2026-12-07' }] };
+  const review = { id: 1, client_id: 1, due_date: '2026-12-23', status: 'planned' };
+  assert.deepEqual(newcomer({ ...d, reviews: [review] }, 1, '2026-12-16'), { person_id: 2, since: '2026-12-07', due: '2027-01-06', review });
+  assert.equal(newcomer({ ...d, reviews: [{ ...review, due_date: '2027-01-06' }] }, 1, '2026-12-16'), null, 'already planned around then');
+  assert.equal(newcomer({ ...d, reviews: [] }, 1, '2026-12-16').review, null, 'nothing to move: plan one');
+  assert.equal(newcomer({ ...d, reviews: [review] }, 1, '2027-02-16'), null, 'long ago');
+  assert.equal(newcomer({ ...d, assignments: [d.assignments[1]], reviews: [review] }, 1, '2026-12-16'), null, 'the first person in a seat is not a change');
 });

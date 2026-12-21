@@ -17,7 +17,7 @@ export async function build(configFile, outDir) {
   const find = (kind, name) => { const dir = [join(home, kind, name), join(LIB, kind, name)].find(existsSync); if (!dir) throw new Error(`There is no ${kind.slice(0, -1)} called ${name}`); return dir; };
   const modules = config.modules.map((name) => ({ name, dir: find('modules', name) }));
   const connectors = (config.connectors ?? []).map((name) => ({ name, dir: find('connectors', name) }));
-  for (const part of ['public', 'migrations', 'worker.js']) rmSync(join(out, part), { recursive: true, force: true });
+  for (const part of ['public', 'migrations', 'worker.js', 'ai.js']) rmSync(join(out, part), { recursive: true, force: true });
   const pub = join(out, 'public');
   mkdirSync(join(out, 'migrations'), { recursive: true });
 
@@ -31,6 +31,9 @@ export async function build(configFile, outDir) {
 
   const ids = (list, kind) => list.map((m, i) => [`${kind}${i}`, m]);
   writeFileSync(join(pub, 'app.js'), `import { start } from './core/kernel.js';\nimport { first, last } from './core/pages.js';\n${ids(modules, 'm').map(([id, m]) => `import ${id} from './modules/${m.name}/page.js';`).join('\n')}\nstart([first, ${ids(modules, 'm').map(([id]) => id).join(', ')}, last], ${JSON.stringify(config.title)});\n`);
+  // Someone outside gets a small app with their own pages. The server gives it to them in place of app.js, and no file of any other module.
+  const guest = ids(modules, 'm').filter(([, m]) => /\bguestPages\b/.test(readFileSync(join(m.dir, 'page.js'), 'utf8')));
+  writeFileSync(join(pub, 'guest.js'), `import { start } from './core/kernel.js';\n${guest.map(([id, m]) => `import ${id} from './modules/${m.name}/page.js';`).join('\n')}\nstart([${guest.map(([id]) => id).join(', ')}], '');\n`);
   writeFileSync(join(pub, 'index.html'), `<!doctype html>
 <html lang="en">
 <head>
@@ -70,6 +73,14 @@ export default createHub({
   settings: ${JSON.stringify(config.settings ?? {})},
   documents: ${JSON.stringify(documents)},
 });
+`);
+  // AI assistants talk to a server of their own: it knows the modules' records and roles, and has none of their addresses (modules/ai/README.md).
+  const ai = modules.find((m) => m.name === 'ai');
+  if (ai) writeFileSync(join(out, 'ai.js'), `// Written by build.mjs from hub.config.js.
+import { createAi } from '${path(join(ai.dir, 'mcp.js'))}';
+${ids(modules, 'm').map(([id, m]) => `import ${id} from '${path(join(m.dir, 'server.js'))}';`).join('\n')}
+
+export default createAi({ title: ${JSON.stringify(config.title)}, modules: [${ids(modules, 'm').map(([id]) => id).join(', ')}], settings: ${JSON.stringify(config.settings ?? {})} });
 `);
   return { config, out, pub };
 }

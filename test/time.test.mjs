@@ -204,7 +204,21 @@ test('a week taken back at the very moment it is approved leaves no days behind'
   assert.equal((await week('ana@x.co', 'back')).status, 409);
 });
 
-test('nobody approves their own week, and each one sees only theirs', async () => {
+test('an owner who keeps hours approves their own week; one who does not cannot, nor adds time by hand', async () => {
+  const { add, week, open, call, db: { sql: db } } = await timed();
+  db.exec("UPDATE users SET person_id = 2 WHERE email = 'owner@x.co'");
+  await add('beto@x.co', 2, 0, '09:00', '12:00');
+  await week('owner@x.co', 'send');
+  const { sent_at } = (await open('owner@x.co')).me.week;
+  db.exec("UPDATE users SET keeps_time = 0 WHERE email = 'owner@x.co'");
+  assert.equal((await week('owner@x.co', 'approve', { person_id: 2, sent_at })).status, 403);
+  assert.equal((await add('beto@x.co', 2, 1, '09:00', '12:00')).status, 403);
+  assert.equal((await call('owner@x.co', 'POST', '/api/rows/worklogs', { assignment_id: 2, date: '2026-12-15', days: 1 })).status, 403);
+  db.exec("UPDATE users SET keeps_time = 1 WHERE email = 'owner@x.co'");
+  assert.equal((await week('owner@x.co', 'approve', { person_id: 2, sent_at })).status, 200);
+});
+
+test('leads and members never approve their own week, and each one sees only theirs', async () => {
   const { add, week, open, call } = await timed();
   await add('lead@x.co', null, 0, '09:00', '12:00');
   await add('beto@x.co', 2, 0, '09:00', '12:00', { note: 'beto private' });

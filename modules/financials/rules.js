@@ -2,6 +2,7 @@
    d holds the hub's rows: clients, people, invoices, costs, payments, plan_items, balances, and settings.
    A line is { kind, key, name, amount, from }. The same thing has the same key in a forecast and in what really happened,
    which is what makes them comparable. */
+import { payer } from '../../core/names.js';
 import { addDays, dayOf, monday, monthEnd, monthOf, monthStart, monthsBetween, nextMonth, shiftMonth, split } from '../../core/dates.js';
 
 export const COST_KINDS = ['direct cost', 'expense', 'below EBITDA'];
@@ -112,7 +113,7 @@ export function compare(before, after, limits = { pct: 10, amount: 0 }) {
 const OWN = 'own';
 export function margins(month, d) {
   const { engagements = [], assignments = [], worklogs = [], costs = [] } = d;
-  const seatClient = new Map(engagements.map((e) => [e.id, e.client_id]));
+  const seatClient = new Map(engagements.map((e) => [e.id, payer(d.clients, e.client_id)]));
   const per = new Map();
   const at = (id) => { if (!per.has(id)) per.set(id, { client_id: id, name: nameOf(d.clients, id), revenue: 0, cost: 0 }); return per.get(id); };
   for (const i of d.invoices ?? []) if (i.period === month && issued(i)) at(i.client_id).revenue += i.amount_cents;
@@ -120,7 +121,7 @@ export function margins(month, d) {
   const internal = [];
   for (const c of costs.filter((x) => x.month === month && x.kind === 'direct cost')) {
     const mine = assignments.filter((a) => c.person_id && a.person_id === c.person_id);
-    const days = new Map(c.client_id ? [[c.client_id, 1]] : []);
+    const days = new Map(c.client_id ? [[payer(d.clients, c.client_id), 1]] : []);
     if (!days.size) {
       for (const w of worklogs) {
         const a = w.date.startsWith(month) && mine.find((x) => x.id === w.assignment_id);
@@ -174,8 +175,9 @@ export function cashflow({ today, d, linesFor, back = 4, ahead = 13 }) {
     }
   }
   // The newest balance of each account. Real movements take it back to the start and up to today.
+  // The server writes UTC days, so a balance read in the evening of the Americas carries tomorrow's date: it is today's.
   const newest = new Map();
-  for (const b of [...balances].sort((x, y) => x.date.localeCompare(y.date) || x.id - y.id)) if (b.date <= today) newest.set(plain(b.account), b);
+  for (const b of [...balances].sort((x, y) => x.date.localeCompare(y.date) || x.id - y.id)) if (b.date <= addDays(today, 1)) newest.set(plain(b.account), b.date > today ? { ...b, date: today } : b);
   const known = newest.size > 0;
   const asOf = known ? [...newest.values()].map((b) => b.date).sort().at(-1) : addDays(first, -1);
   const signed = (x) => (x.in ? x.amount : -x.amount);
@@ -217,11 +219,11 @@ export function alerts({ month, d, today, linesFor, fmt, week, share }) {
   const limits = { pct: s.flux_pct, amount: s.flux_amount_cents };
   const k = kpis(month, d, today, linesFor);
   const out = [];
-  const add = (tone, text, why, go) => out.push({ tone, text, why, go });
+  const add = (tone, text, why, go, id) => out.push({ tone, text, why, go, id });
   const hasCosts = k.now.direct > 0 && k.prev.direct > 0;
   const flow = cashflow({ today, d, linesFor });
-  if (flow.known && flow.low.close < s.cash_floor_cents) add('bad', `Cash drops to ${fmt(flow.low.close)} in the week of ${week(flow.low.start)}`, `Your minimum is ${fmt(s.cash_floor_cents)}. See what is due that week`, 'cash');
-  if (k.late.count) add('bad', `${fmt(k.late.amount)} is late from clients`, `${k.late.count} invoice${k.late.count === 1 ? '' : 's'} past the due date`, 'cash');
+  if (flow.known && flow.low.close < s.cash_floor_cents) add('bad', `Cash drops to ${fmt(flow.low.close)} in the week of ${week(flow.low.start)}`, `Your minimum is ${fmt(s.cash_floor_cents)}. See what is due that week`, 'cash', 'low');
+  if (k.late.count) add('bad', `${fmt(k.late.amount)} is late from clients`, `${k.late.count} invoice${k.late.count === 1 ? '' : 's'} past the due date`, 'cash', 'late');
   if (hasCosts && k.now.ebitda < 0) add('bad', `EBITDA was negative: ${fmt(k.now.ebitda)}`, 'The month cost more than it brought in', 'dashboard');
   if (hasCosts && k.now.grossPct !== null && k.now.grossPct * 100 < s.target_gross_pct) add('bad', `Gross margin ${share(k.now.grossPct)}, under your ${s.target_gross_pct}% target`, 'Look at the margin of each client', 'clients');
   const byClient = margins(month, d);

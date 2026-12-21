@@ -1,7 +1,7 @@
 // Financials (owners) and Invoices. Every number comes from rules.js; this file only shows it.
 import { addDays, monthRange, shiftMonth } from '../../core/dates.js';
 import { columns, line } from '../../core/charts.js';
-import { S, add, api, at, attempt, can, closeDialog, copy, count, day, draw, get, h, has, kilo, label, money, monthName, openForm, owner, pct, refresh, rows, section, short, show, slot, staff, stat, table, tag, thisMonth, toast, today } from '../../core/kernel.js';
+import { S, add, api, at, attempt, blocks, can, closeDialog, copy, count, day, draw, get, h, has, kilo, label, money, monthName, openForm, owner, pct, refresh, rows, section, short, show, slot, staff, stat, table, tag, thisMonth, toast, today } from '../../core/kernel.js';
 import { KINDS, actual, alerts, cashflow, compare, forecast, grouped, kpis, margins, planned, summary } from './rules.js';
 
 const D = () => ({ ...S.data, settings: S.settings });
@@ -73,11 +73,16 @@ function bridge(was, is, names) {
   const bars = steps.map(([name, v, total]) => { const from = total ? 0 : run; run = total ? v : run + v; return { name, v, total, lo: Math.min(from, run), hi: Math.max(from, run) }; });
   const lo = Math.min(0, ...bars.map((b) => b.lo));
   const span = Math.max(1, Math.max(...bars.map((b) => b.hi)) - lo);
-  return bars.map((b) => h('div', { class: `step ${b.total ? 'total' : ''}` }, h('span', {}, b.name), h('div', {}, h('i', { class: b.total ? 'ebitda' : b.v < 0 ? 'neg' : 'rev', style: { left: `${((b.lo - lo) / span) * 100}%`, width: `${((b.hi - b.lo) / span) * 100}%` } })), h('b', {}, `${!b.total && b.v > 0 ? '+' : ''}${short(b.v)}`)));
+  return bars.map((b) => h('div', { class: `step ${b.total ? 'total' : ''}` }, h('span', {}, b.name), h('div', {}, h('i', { class: b.total ? 'ebitda' : b.v < 0 ? 'neg' : 'up', style: { left: `${((b.lo - lo) / span) * 100}%`, width: `${((b.hi - b.lo) / span) * 100}%` } })), h('b', {}, `${!b.total && b.v > 0 ? '+' : ''}${short(b.v)}`)));
 }
 function dashboard() {
+  if (!month()) return [section('Dashboard', null, h('p', { class: 'muted' }, 'Add an invoice or a cost, or connect your billing system in Setup, to see your numbers.'))];
   const m = month();
-  if (!m) return [section('Dashboard', null, h('p', { class: 'muted' }, 'Add an invoice or a cost, or connect your billing system in Setup, to see your numbers.'))];
+  return [h('div', { class: 'head' }, h('h2', {}, monthName(m)), h('div', { class: 'buttons' }, pickMonth(), h('button', { onclick: () => copy(asText(m)) }, 'Copy figures'))), blocks('financials', dashboardBlocks())];
+}
+function dashboardBlocks() {
+  const m = month();
+  if (!m) return [];
   const before = shiftMonth(m, -1);
   const d = D();
   const k = kpis(m, d, today, linesFor);
@@ -91,24 +96,23 @@ function dashboard() {
   const points = known && prev.direct > 0 && prev.grossPct !== null ? Math.round((now.grossPct - prev.grossPct) * 100) : null;
   const hasCost = all.map((s) => s.direct > 0);
   return [
-    h('div', { class: 'head' }, h('h2', {}, monthName(m)), h('div', { class: 'buttons' }, pickMonth(), h('button', { onclick: () => copy(asText(m)) }, 'Copy figures'))),
-    h('div', { class: 'stats' },
+    ['numbers', 'Numbers', h('div', { class: 'stats' },
       stat(short(now.revenue), `revenue${vs(now.revenue, prev.revenue)[0]}`, vs(now.revenue, prev.revenue)[1]),
       known ? stat(pct(now.grossPct), `gross margin, ${short(now.gross)}${points ? `, ${points > 0 ? 'up' : 'down'} ${Math.abs(points)} points` : ''}`, now.grossPct * 100 < S.settings.target_gross_pct ? 'bad' : 'good') : stat('Not yet', 'gross margin: no costs entered'),
       known ? stat(short(now.ebitda), `EBITDA, ${pct(now.ebitdaPct)} of revenue${prev.direct > 0 ? vs(now.ebitda, prev.ebitda)[0] : ''}`, now.ebitda < 0 ? 'bad' : 'good') : stat('Not yet', 'EBITDA'),
       cash.known ? stat(short(cash.today), `in the bank. Lowest in 13 weeks: ${short(cash.low.close)}`, cash.low.close < S.settings.cash_floor_cents ? 'bad' : 'good') : stat('Not yet', 'cash: add a bank balance'),
-      k.recurring > 0 && stat(short(k.recurring), 'comes back every month'), k.late.count > 0 && stat(short(k.late.amount), 'late from clients', 'bad')),
-    h('div', { class: 'pair' },
+      k.recurring > 0 && stat(short(k.recurring), 'comes back every month'), k.late.count > 0 && stat(short(k.late.amount), 'late from clients', 'bad'))],
+    ['look', 'What needs a look, and what moved EBITDA', h('div', { class: 'pair' },
       h('section', {}, h('h3', {}, 'What needs a look'), list.length ? alertList(list.slice(0, 7)) : h('p', { class: 'muted' }, 'Nothing out of the ordinary.')),
-      h('section', { class: 'panel' }, h('h3', {}, `What moved EBITDA since ${mon(before)}`), known && prev.direct > 0 ? bridge(prev, now, [`${mon(before)}`, `${mon(m)}`]) : h('p', { class: 'muted' }, 'Both months need their costs for this.'))),
-    h('div', { class: 'pair' },
+      h('section', { class: 'panel' }, h('h3', {}, `What moved EBITDA since ${mon(before)}`), known && prev.direct > 0 ? bridge(prev, now, [`${mon(before)}`, `${mon(m)}`]) : h('p', { class: 'muted' }, 'Both months need their costs for this.')))],
+    ['charts', 'Charts', h('div', { class: 'pair' },
       h('section', { class: 'panel' }, h('h3', {}, 'Revenue and costs'), h('p', { class: 'keys' }, key('rev', 'Revenue'), key('cost', 'Direct costs and expenses')),
         columns({ label: 'Revenue and costs by month. The same numbers are in the table below.', labels: shown.map(mon), series: [{ name: 'Revenue', cls: 'rev', values: all.map((s) => s.revenue) }, { name: 'Costs', cls: 'cost', values: all.map((s) => s.direct + s.expense) }], fmt: short, axis })),
-      h('section', { class: 'panel' }, h('h3', {}, 'What is left of each dollar'), h('p', { class: 'keys' }, key('rev', 'Gross margin'), key('ebitda', 'EBITDA')),
-        line({ label: 'Gross margin and EBITDA as a share of revenue, by month.', labels: shown.map(mon), series: [{ name: 'Gross margin', cls: 'rev', values: all.map((s, i) => (hasCost[i] ? s.grossPct : null)) }, { name: 'EBITDA', cls: 'ebitda', values: all.map((s, i) => (hasCost[i] ? s.ebitdaPct : null)) }], fmt: pct, axis: pct, note: 'no costs entered' }))),
-    section(`${monthName(m)} against ${monthName(before)}`, null, h('p', { class: 'muted' }, `Coloured when a line moves ${limits().pct}% and ${short(limits().amount)} or more. Change the limits in Setup.`), versus([monthName(before), monthName(m)], actual(before, d), actual(m, d), explain(m))),
-    h('details', {}, h('summary', {}, 'All months side by side'), statement(shown.map(mon), shown.map((x) => actual(x, d)))),
-  ];
+      h('section', { class: 'panel' }, h('h3', {}, 'What is left of each dollar'), h('p', { class: 'keys' }, key('gm', 'Gross margin'), key('ebitda', 'EBITDA')),
+        line({ label: 'Gross margin and EBITDA as a share of revenue, by month.', labels: shown.map(mon), series: [{ name: 'Gross margin', cls: 'gm', values: all.map((s, i) => (hasCost[i] ? s.grossPct : null)) }, { name: 'EBITDA', cls: 'ebitda', values: all.map((s, i) => (hasCost[i] ? s.ebitdaPct : null)) }], fmt: pct, axis: pct, note: 'no costs entered' })))],
+    ['months', 'This month against the one before', section(`${monthName(m)} against ${monthName(before)}`, null, h('p', { class: 'muted' }, `Coloured when a line moves ${limits().pct}% and ${short(limits().amount)} or more. Change the limits in Setup.`), versus([monthName(before), monthName(m)], actual(before, d), actual(m, d), explain(m)))],
+    ['all', 'All months side by side', h('details', {}, h('summary', {}, 'All months side by side'), statement(shown.map(mon), shown.map((x) => actual(x, d))))],
+  ].map(([id, name, view]) => ({ id, name, view }));
 }
 function asText(m) {
   const d = D();
@@ -153,8 +157,8 @@ function forecastTab() {
     h('div', { class: 'stats' }, stat(short(sum(whole, (s) => s.revenue)), `revenue, ${short(sum(sure, (s) => s.revenue))} of it already signed`), stat(pct(sum(whole, (s) => s.revenue) ? sum(whole, (s) => s.gross) / sum(whole, (s) => s.revenue) : null), 'gross margin'), stat(short(year), 'EBITDA', year < 0 ? 'bad' : 'good')),
     gaps.map(([to, t]) => h('p', { class: 'note' }, t, to && [' ', h('a', { href: `#${to}` }, 'Open deals')])),
     h('div', { class: 'pair' },
-      h('section', { class: 'panel' }, h('h3', {}, 'Revenue'), h('p', { class: 'keys' }, key('rev', 'Signed'), key('likely', 'With deals, by their chance')), columns({ label: 'Forecast revenue by month, signed and with likely deals. The same numbers are in the table below.', labels: range.map(mon), series: [{ name: 'Signed', cls: 'rev', values: sure.map((s) => s.revenue) }, { name: 'With deals', cls: 'likely', values: whole.map((s) => s.revenue) }], fmt: short, axis })),
-      h('section', { class: 'panel' }, h('h3', {}, 'EBITDA'), h('p', { class: 'keys' }, key('ebitda', 'With deals'), key('rev', 'Only what is signed')), line({ label: 'Forecast EBITDA by month. The same numbers are in the table below.', labels: range.map(mon), series: [{ name: 'With deals', cls: 'ebitda', values: whole.map((s) => s.ebitda) }, { name: 'Signed', cls: 'rev', values: sure.map((s) => s.ebitda) }], fmt: short, axis }))),
+      h('section', { class: 'panel' }, h('h3', {}, 'Revenue'), h('p', { class: 'keys' }, key('rev', 'Signed'), key('rev likely', 'With deals, by their chance')), columns({ label: 'Forecast revenue by month, signed and with likely deals. The same numbers are in the table below.', labels: range.map(mon), series: [{ name: 'Signed', cls: 'rev', values: sure.map((s) => s.revenue) }, { name: 'With deals', cls: 'rev likely', values: whole.map((s) => s.revenue) }], fmt: short, axis })),
+      h('section', { class: 'panel' }, h('h3', {}, 'EBITDA'), h('p', { class: 'keys' }, key('ebitda likely', 'With deals, by their chance'), key('ebitda', 'Only what is signed')), line({ label: 'Forecast EBITDA by month. The same numbers are in the table below.', labels: range.map(mon), series: [{ name: 'With deals', cls: 'ebitda likely', values: whole.map((s) => s.ebitda) }, { name: 'Signed', cls: 'ebitda', values: sure.map((s) => s.ebitda) }], fmt: short, axis }))),
     statement(range.map(mon), sets),
     section('What you add to the plan yourself', null, table('plan_items', items, [['What', (i) => i.label], ['Counts as', (i) => i.kind], ['Amount', (i) => money(i.amount_cents), 'num'], ['Every', (i) => i.every], ['From', (i) => monthName(i.start_month)], ['Until', (i) => (i.end_month ? monthName(i.end_month) : '')], ['Paid', (i) => (i.pay_day ? `day ${i.pay_day}${i.pay_month === 'month after' ? ', month after' : ''}` : '')]], 'Nothing yet. Office, software, taxes, and people whose pay is not set yet.')),
   ];
@@ -229,7 +233,7 @@ function cashTab() {
     h('div', { class: 'head' }, h('h2', {}, 'Cash, week by week'), h('div', { class: 'buttons' }, add('balances', 'Add bank balance', { date: today }))),
     !known && h('p', { class: 'note' }, 'Add what each bank account has today. Until then this only shows the movement, starting from zero.'),
     h('div', { class: 'stats' }, known && stat(short(flow.today), `in the bank today, from the balance of ${day(flow.asOf)}`), stat(short(low.close), `lowest point, week of ${day(low.start)}`, known ? (low.close < floor ? 'bad' : 'good') : ''), stat(short(future.at(-1).close), 'in 13 weeks', known && future.at(-1).close < floor ? 'bad' : ''), late.length > 0 && stat(short(sum(late, (i) => i.amount_cents)), 'late from clients', 'bad')),
-    h('section', { class: 'panel' }, h('p', { class: 'keys' }, key('rev', 'Cash at the end of the week'), key('likely', 'If the deals come in, by their chance')), line({ label: 'Cash at the end of each week, four weeks back and thirteen ahead. The same numbers are in the table below.', labels, series: [{ name: 'Cash', cls: 'rev', values: weeks.map((w) => w.close) }, { name: 'With deals', cls: 'likely', values: weeks.map((w) => (w.past ? null : w.likelyClose)) }], fmt: short, axis, limit: known && floor ? { value: floor, text: 'your minimum' } : null, now: weeks.findIndex((w) => w.now) })),
+    h('section', { class: 'panel' }, h('p', { class: 'keys' }, key('cash', 'Cash at the end of the week'), key('cash likely', 'If the deals come in, by their chance')), line({ label: 'Cash at the end of each week, four weeks back and thirteen ahead. The same numbers are in the table below.', labels, series: [{ name: 'Cash', cls: 'cash', values: weeks.map((w) => w.close) }, { name: 'With deals', cls: 'cash likely', values: weeks.map((w) => (w.past ? null : w.likelyClose)) }], fmt: short, axis, limit: known && floor ? { value: floor, text: 'your minimum' } : null, now: weeks.findIndex((w) => w.now) })),
     h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ['Week of', 'In', 'Out', 'Deals, by chance', 'Cash at the end', ''].map((t, i) => h('th', { class: i && 'num' }, t)))), h('tbody', {}, weeks.flatMap(row)))),
     h('p', { class: 'muted' }, 'Late invoices are placed a week from today until they arrive. A planned cost leaves this list once its real cost is recorded.'),
     section('Bank balances', null, table('balances', [...rows('balances')].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12), [['Date', (b) => day(b.date)], ['Account', (b) => b.account], ['Balance', (b) => money(b.amount_cents), 'num'], ['From', (b) => b.source && tag(b.source)]], 'No balances yet.')),
@@ -272,15 +276,15 @@ function invoiceBar(m) {
   const parts = [['paid', 'good', (i) => i.status === 'paid'], ['sent', 'sent', (i) => i.status === 'sent' && !isLate(i)], ['late', 'bad', isLate], ['draft', 'draft', (i) => i.status === 'draft']].map(([name, cls, f]) => [name, cls, sum(live.filter(f), (i) => i.amount_cents)]).filter((p) => p[2] > 0);
   return parts.length > 0 && h('div', { class: 'panel' }, h('h3', {}, monthName(m)), h('div', { class: 'segments' }, parts.map(([, cls, v]) => h('i', { class: cls, style: { flexGrow: v } }))), h('p', { class: 'keys' }, parts.map(([name, cls, v]) => h('span', { class: `key ${cls}` }, `${name} `, h('b', {}, money(v))))));
 }
-const invoicesPage = () => [section('Invoices', [slot('invoiceButtons'), add('invoices', 'Add one', { period: thisMonth, status: 'draft' })],
+const invoicesPage = () => [section('Invoices', [add('invoices', 'Add one', { period: thisMonth, status: 'draft' }), slot('invoiceButtons')],
   h('p', { class: 'muted' }, 'The legal invoice is still issued in your billing system. Drafts here are only a check before that.'),
   invoiceBar(thisMonth), table('invoices', [...rows('invoices')].sort((a, b) => b.period.localeCompare(a.period) || b.id - a.id), [['Month', (i) => monthName(i.period)], ['Client', (i) => get('clients', i.client_id)?.name], has('engagements') && ['Seat', (i) => get('engagements', i.engagement_id)?.role ?? 'All'], ['Number', (i) => i.number], ['Amount', (i) => money(i.amount_cents), 'num'], ['Due', (i) => day(i.due_date)], ['Status', (i) => (isLate(i) ? tag('late', 'bad') : tag(i.status, i.status === 'paid' ? 'good' : ''))], ['From', (i) => i.source && tag(i.source)]].filter(Boolean), 'No invoices yet.'))];
 
 export default {
   labels: { invoices: (i) => `${get('clients', i.client_id)?.name ?? '?'} ${i.number ?? monthName(i.period)}`, costs: (c) => `${c.label}, ${monthName(c.month)}` },
   pages: () => [
-    { id: 'financials', name: 'Financials', show: owner, draw: financialsPage },
-    { id: 'invoices', name: 'Invoices', show: () => staff(), draw: invoicesPage }],
+    { id: 'financials', name: 'Financials', group: 'Money', show: owner, draw: financialsPage, blocks: dashboardBlocks },
+    { id: 'invoices', name: 'Invoices', group: 'Money', show: () => staff(), draw: invoicesPage }],
   stats() {
     if (!staff()) return [];
     const unpaid = sum(rows('invoices').filter((i) => i.status === 'sent'), (i) => i.amount_cents);
@@ -291,11 +295,15 @@ export default {
     const m = owner() && month();
     if (!m) return [];
     const s = summary(actual(m, D()));
-    const list = alertsFor(m);
-    return [section(`${monthName(m)} in short`, h('a', { class: 'more', href: '#financials' }, 'Open the dashboard'),
-      h('div', { class: 'stats' }, stat(short(s.revenue), 'revenue'), s.direct > 0 && stat(pct(s.grossPct), 'gross margin', s.grossPct * 100 < S.settings.target_gross_pct ? 'bad' : 'good'), s.direct > 0 && stat(short(s.ebitda), `EBITDA, ${pct(s.ebitdaPct)}`, s.ebitda < 0 ? 'bad' : 'good')),
-      list.length > 0 && alertList(list.slice(0, 4)))];
+    return [section(`${monthName(m)} in short`, [s.direct > 0 && h('a', { class: 'more', href: '#financials/clients' }, 'Margin by client'), h('a', { class: 'more', href: '#financials' }, 'Open the dashboard')],
+      h('div', { class: 'stats' }, stat(short(s.revenue), 'revenue'), s.direct > 0 && stat(pct(s.grossPct), 'gross margin', s.grossPct * 100 < S.settings.target_gross_pct ? 'bad' : 'good'), s.direct > 0 && stat(short(s.ebitda), `EBITDA, ${pct(s.ebitdaPct)}`, s.ebitda < 0 ? 'bad' : 'good')))];
   },
+  alerts() {
+    const m = owner() && month();
+    const list = m ? alertsFor(m) : [];
+    return list.length > 0 && [section('What needs a look', null, alertList(list.slice(0, 4)))];
+  },
+  urgent: () => { const m = owner() && month(); return m ? [alertsFor(m).filter((a) => a.tone === 'bad').length] : []; },
   signals(c) {
     const mine = rows('invoices').filter((i) => i.client_id === c.id && i.status === 'sent');
     const late = mine.filter(isLate);

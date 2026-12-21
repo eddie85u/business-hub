@@ -1,6 +1,9 @@
 // What every page shares: the data, elements, forms, tables, dialogs and dates.
 // Modules import from here and never from each other's pages. What they offer each other goes through slots.
+import { shown } from './arrange.js';
+import { closeBlocks, customizeButton, editActions, editBlocks, editPanel, editTab, editing, keepTabs } from './customize.js';
 import { daysBetween, monthOf } from './dates.js';
+import { ROLES } from './names.js';
 import { AutoScroll, Sortable } from './vendor/sortable.js';
 
 Sortable.mount(new AutoScroll());
@@ -55,14 +58,15 @@ export function label(entity, r) {
 }
 
 export async function api(method, url, body) {
-  const res = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  const res = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined })
+    .catch(() => { throw new Error('No connection, or your login ended. Reload the page'); });
   const data = await res.json().catch(() => ({ error: 'Your login may have ended. Reload the page' }));
   if (!res.ok) throw new Error(data.error ?? 'Something went wrong');
   return data;
 }
-export function toast(text) { const t = $('#toast'); t.textContent = text; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3500); }
-export async function refresh() { S = await api('GET', '/api/all'); await draw(); }
-export const attempt = (fn) => async () => { try { await fn(); } catch (e) { toast(e.message); } };
+export function toast(text, tone = '') { const t = $('#toast'); t.textContent = text; t.className = `on ${tone}`; clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), tone ? 6000 : 3500); }
+export async function refresh() { S = await api('GET', '/api/all'); S.prefs = renamedIn(S.prefs); await draw(); }
+export const attempt = (fn) => async (...args) => { try { await fn(...args); } catch (e) { toast(e.message, 'bad'); } };
 
 /* ---------- one form for every kind of record ---------- */
 // after(id): what to show once it is saved; by default the page underneath.
@@ -77,7 +81,7 @@ export function openForm(entity, row = {}, title, after) {
     let el;
     if (type === 'long') el = h('textarea', { ...p, rows: name === 'body' ? 18 : 3 }, v ?? '');
     else if (type === 'pick' || type === 'ref' || type === 'score') {
-      const opts = type === 'ref' ? rows(o.ref).map((r) => [r.id, label(o.ref, r)]) : type === 'score' ? Array.from({ length: 10 }, (_, i) => [i + 1, String(i + 1)]) : o.options.map((x) => [x, x]);
+      const opts = type === 'ref' ? rows(o.ref).map((r) => [r.id, label(o.ref, r)]) : type === 'score' ? Array.from({ length: 10 }, (_, i) => [i + 1, String(i + 1)]) : o.options.map((x) => [x, o.names?.[x] ?? x]);
       el = h('select', p, (!o.required || type === 'ref') && h('option', { value: '' }, o.required ? 'Choose' : 'None'), opts.map(([val, t]) => h('option', { value: val, selected: val === v }, t)));
     } else {
       const kind = { date: 'date', month: 'month', money: 'number', int: 'number', num: 'number', email: 'email' }[type] ?? 'text';
@@ -118,8 +122,8 @@ export const add = (entity, text, preset) => can(entity) && h('button', { onclic
 
 export function table(entity, list, cols, empty) {
   if (!list.length) return h('p', { class: 'muted' }, empty);
-  return h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, cols.map(([t, , c]) => h('th', { class: c }, t)), can(entity) && h('th', {}, h('span', { class: 'sr' }, 'Edit')))),
-    h('tbody', {}, list.map((r) => h('tr', {}, cols.map(([, f, c]) => h('td', { class: c }, f(r) ?? '')), can(entity) && h('td', { class: 'end' }, h('button', { class: 'small', 'aria-label': `Edit ${label(entity, r)}`, onclick: () => openForm(entity, r) }, 'Edit')))))));
+  return h('div', { class: 'scroll' }, h('table', { class: 'rows' }, h('thead', {}, h('tr', {}, cols.map(([t, , c]) => h('th', { class: c }, t)), can(entity) && h('th', {}, h('span', { class: 'sr' }, 'Edit')))),
+    h('tbody', {}, list.map((r) => h('tr', {}, cols.map(([t, f, c]) => h('td', { class: c, 'data-th': t }, f(r) ?? '')), can(entity) && h('td', { class: 'end' }, h('button', { class: 'small', 'aria-label': `Edit ${label(entity, r)}`, onclick: () => openForm(entity, r) }, 'Edit')))))));
 }
 export const tag = (text, tone = '') => h('span', { class: `tag ${tone}` }, text);
 export const stat = (n, t, tone = '') => h('div', { class: `stat ${tone}` }, h('strong', {}, n), h('span', {}, t));
@@ -128,10 +132,24 @@ export const section = (title, actions, ...kids) => h('section', {}, h('div', { 
 export const soon = (d) => (d < today ? 'bad' : daysBetween(today, d) <= 3 ? 'warn' : '');
 export const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+// The way back from a page inside a page: always above the title, at the left.
+export const back = (to, text) => h('a', { class: 'back no-print', href: `#${to}` }, h('span', { 'aria-hidden': 'true' }, '‹ '), text);
+
 /* ---------- dialogs ---------- */
+// Where buttons go, in every dialog: the main one last, at the right end; Cancel before it; Delete alone at the left.
+function foot(content) {
+  const row = content.lastElementChild;
+  if (!row?.classList.contains('buttons')) return;
+  row.classList.add('foot');
+  const main = row.querySelector(':scope > .primary');
+  if (main) row.append(main);
+  const risky = row.querySelector(':scope > .danger');
+  if (risky) row.prepend(risky);
+}
 export function show(content, wide) {
   const dialog = $('#dialog');
   dialog.className = wide ? 'wide-dialog' : '';
+  foot(content);
   dialog.replaceChildren(content);
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
@@ -147,25 +165,154 @@ export const ask = (question, hint) => new Promise((done) => {
   $('#dialog').addEventListener('close', () => done(answer), { once: true });
 });
 export async function copy(text) { try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { openText(text); } }
-export function openText(text) { show(h('form', { method: 'dialog' }, h('h2', {}, 'Copy this'), h('textarea', { rows: 16, readonly: true }, text), h('div', { class: 'buttons' }, h('button', {}, 'Close')))); $('#dialog textarea').select(); }
+export function openText(text) { show(h('form', { method: 'dialog' }, h('h2', {}, 'Copy this'), h('textarea', { rows: 16, readonly: true }, text), h('div', { class: 'buttons' }, h('button', { class: 'primary' }, 'Close')))); $('#dialog textarea').select(); }
 // A value from 1 to 10 as ten marks. Same limits everywhere: up to 6 red, 7 or 8 amber, 9 or 10 green.
 export const gauges = (list) => h('div', { class: 'gauges' }, list.map(([name, v]) => h('div', {}, h('span', {}, name), h('span', { class: `ten ${!v ? '' : v <= 6 ? 'bad' : v <= 8 ? 'warn' : 'good'}`, 'aria-hidden': 'true' }, Array.from({ length: 10 }, (_, i) => h('i', { class: i < (v ?? 0) && 'on' }))), h('b', {}, v ? String(v) : '?'))));
 
 /* ---------- pages ---------- */
 let title = '';
 export const at = () => location.hash.slice(1).split('/'); // #page/part
+// Someone outside the business gets the pages made for them and no other.
+export const pagesHere = () => (S.guest ? slot('guestPages') : slot('pages')).filter((p) => p.show()).sort((a, b) => Number(b.first ?? 0) - Number(a.first ?? 0));
+// Pages go by subject (`group` of each page; one with no group is in the first, which has no title). Inside a subject, each person's own order.
+export const GROUPS = ['', 'Money', 'Clients', 'Team', 'This hub'];
+export const groupOf = (p) => (GROUPS.includes(p?.group) ? p.group : '');
+export const bySubject = (list) => GROUPS.flatMap((g) => list.filter((p) => groupOf(p) === g));
+// A page that changed its name or moved inside another keeps its old address: slot `renamed` { old: 'new' } and slot `moved` { old: 'page/part' }.
+// A renamed page also keeps the place and the hiding each person gave it.
+const merged = (name) => Object.assign({}, ...slot(name));
+function renamedIn(prefs) {
+  const to = merged('renamed');
+  const ids = (list) => [...new Set(list.map((id) => to[id] ?? id))];
+  return { ...prefs, tabs: { order: ids(prefs.tabs.order), hide: ids(prefs.tabs.hide) } };
+}
+function oldAddress(all) {
+  const [id, ...rest] = at();
+  const to = { ...merged('moved'), ...merged('renamed') }[id];
+  return id && to && !all.some((p) => p.id === id) && all.some((p) => p.id === to.split('/')[0]) ? [to, ...rest].join('/') : null;
+}
+// From this width, someone with five pages or more has them all at the left side. Fewer pages, or a narrower screen: the row on top.
+const SIDE_FROM = 5;
+const wide = matchMedia('(min-width: 1320px)');
+export const atSide = () => document.body.classList.contains('side') && wide.matches;
+// The blocks of a page ({ id, name, view }) in the order this person chose. Empty ones do not count.
+export const blocks = (page, list) => (editing() ? editBlocks(page, list) : h('div', { class: `blocks b-${page}` }, shown(list, S.prefs.blocks[page]).map((b) => h('div', { class: 'block', 'data-b': b.id }, b.view))));
+// What has the keyboard, so a redraw can give it back: the same kind of control, with the same words, at the same place among its like.
+function focusKey(root) {
+  const el = document.activeElement;
+  if (!el || !root.contains(el)) return null;
+  const key = (x) => `${x.tagName}|${x.getAttribute('aria-label') ?? x.id ?? ''}|${x.tagName === 'INPUT' || x.tagName === 'SELECT' || x.tagName === 'TEXTAREA' ? x.name : x.textContent.slice(0, 40)}`;
+  const like = [...root.querySelectorAll(el.tagName)].filter((x) => key(x) === key(el));
+  return { key, text: key(el), n: like.indexOf(el), tag: el.tagName };
+}
+function refocus(root, k) {
+  if (!k || root.contains(document.activeElement)) return;
+  const like = [...root.querySelectorAll(k.tag)].filter((x) => k.key(x) === k.text);
+  (like[k.n] ?? like.at(-1))?.focus({ preventScroll: true });
+}
+let drawn = null; // the page on screen, to tell a new page from the same one drawn again
+let turn = 0;
 export async function draw() {
-  const pages = slot('pages').filter((p) => p.show());
-  const page = pages.find((p) => p.id === at()[0]) ?? pages[0];
-  $('#nav').replaceChildren(...pages.map((p) => h('a', { href: `#${p.id}`, 'aria-current': p === page ? 'page' : null }, p.name)));
-  $('#who').textContent = `${S.user.name}, ${S.user.role}${S.local ? ' (test)' : ''}`;
-  document.title = page ? `${page.name} · ${title}` : title;
-  if (!page) { $('#main').replaceChildren(h('p', {}, 'There is nothing here for you yet. Ask an owner of this hub.')); return; }
-  try { $('#main').replaceChildren(...[await page.draw()].flat(Infinity).filter(Boolean)); } catch (e) { console.error(e); $('#main').replaceChildren(h('p', { class: 'error' }, e.message)); }
+  const all = pagesHere();
+  const moved = oldAddress(all);
+  if (moved) { location.replace(`#${moved}`); return; } // the address changes, and that draws the page
+  const mine = bySubject(shown(all, S.prefs.tabs));
+  const page = all.find((p) => p.id === at()[0]) ?? mine[0] ?? all[0];
+  const edit = editing();
+  const main = $('#main');
+  const here = location.hash;
+  const fresh = drawn !== null && drawn !== here;
+  const inNav = $('#nav').contains(document.activeElement);
+  const inWho = [...$('#who').children].indexOf(document.activeElement);
+  const held = focusKey(main);
+  // A link can still open a hidden page: its tab is there while it is open.
+  const pages = !edit && all.length && !mine.includes(page) ? bySubject([...mine, page]) : mine;
+  // Someone outside reads our name as they know it and their own. With one page there is no row of tabs to show.
+  const guest = Boolean(S.guest);
+  if (guest) $('.top h1').textContent = S.us?.name || 'Your account';
+  $('.top').classList.remove('wait');
+  $('.navrow').hidden = guest && pages.length < 2;
+  document.body.classList.toggle('editing', edit);
+  document.body.classList.toggle('side', !guest && all.length >= SIDE_FROM);
+  tabs?.option('disabled', !edit && !matchMedia('(pointer: fine)').matches);
+  // The name of a subject stands before its first page: a title at the side, a thin line in the row.
+  const head = (p, i) => groupOf(p) !== groupOf(pages[i - 1]) && groupOf(p) && h('span', { class: 'nav-group', role: 'heading', 'aria-level': '2' }, groupOf(p));
+  $('#nav').replaceChildren(...pages.flatMap((p, i) => [head(p, i), edit ? editTab(p, p === page, pages.length === 1) : h('a', { href: `#${p.id}`, 'data-id': p.id, 'data-g': groupOf(p), draggable: 'false', 'aria-current': p === page ? 'page' : null }, p.name)]).filter(Boolean));
+  // Done takes the place of Customize: the control that ends a mode sits where the one that started it was.
+  $('#who').replaceChildren(...(edit ? editActions() : [h('span', {}, S.user.name, !guest && h('span', { class: 'role' }, `, ${ROLES[S.user.role]}${S.local ? ' (test)' : ''}`)), all.length > 1 && !guest ? customizeButton() : '']));
+  if (inNav) $('#nav [aria-current]')?.focus({ preventScroll: true });
+  if (inWho >= 0) ($('#who').children[inWho] ?? $('#who').lastElementChild)?.focus({ preventScroll: true });
+  closeBlocks();
+  document.title = [page?.name, guest ? S.us?.name : title].filter(Boolean).join(' · ');
+  showCurrent(pages);
+  if (!page) { main.replaceChildren(h('p', {}, 'There is nothing here for you yet. Ask an owner of this hub.')); return; }
+  // A page that has to ask the server first dims what is there, instead of leaving it looking ready.
+  const mine2 = (turn += 1);
+  const wait = setTimeout(() => main.classList.add('busy'), 180);
+  let view;
+  try { view = [await page.draw()].flat(Infinity).filter(Boolean); } catch (e) { console.error(e); view = [h('p', { class: 'error', role: 'alert' }, e.message), h('p', {}, h('button', { onclick: () => refresh().catch((x) => toast(x.message, 'bad')) }, 'Try again'))]; }
+  // An address this login cannot open says so, instead of showing another page without a word.
+  if (at()[0] && page.id !== at()[0]) view.unshift(h('p', { class: 'note', role: 'status' }, `That page does not exist or is not open for your login. This is ${page.name}.`));
+  clearTimeout(wait);
+  if (mine2 !== turn) return; // a newer draw is on its way
+  main.classList.remove('busy');
+  main.replaceChildren(...view);
+  if (fresh) { main.classList.remove('enter'); void main.offsetWidth; main.classList.add('enter'); }
+  drawn = here;
+  $('.edit-panel')?.remove();
+  if (edit) placePanel(editPanel());
+  refocus(main, held);
+  // The open tab inside a page is in sight too.
+  const inner = main.querySelector('.tabs [aria-current]');
+  if (inner) { const box = inner.parentElement; box.scrollLeft += inner.getBoundingClientRect().left - box.getBoundingClientRect().left - 40; }
+}
+/* ---------- the pages: a row on top, or a list at the side ---------- */
+// Customize's bar: under the row of pages, or above the page when the pages are at the side.
+const placePanel = (panel) => (atSide() ? $('#main').before(panel) : $('.navrow').after(panel));
+// The open tab is always in sight, the edges fade where there is more, and a Menu button lists every page when they do not all fit.
+function showCurrent(pages) {
+  const nav = $('#nav');
+  const now = nav.querySelector('[aria-current]');
+  const box = nav.parentElement;
+  if (now && atSide() && box.scrollHeight > box.clientHeight) { const a = now.getBoundingClientRect(); const n = box.getBoundingClientRect(); if (a.top < n.top || a.bottom > n.bottom) box.scrollTop += a.top - n.top - (n.height - a.height) / 2; }
+  if (now && !editing() && nav.scrollWidth > nav.clientWidth) { const a = now.getBoundingClientRect(); const n = nav.getBoundingClientRect(); if (a.left < n.left + 24 || a.right > n.right - 24) nav.scrollLeft += a.left - n.left - (n.width - a.width) / 2; }
+  edges();
+  $('#menu').onclick = () => show(h('div', { class: 'menu' }, h('div', { class: 'head' }, h('h2', {}, 'All pages'), h('button', { onclick: closeDialog }, 'Close')),
+    h('nav', { class: 'menu-list', 'aria-label': 'All pages' }, GROUPS.map((g) => [g, pages.filter((p) => groupOf(p) === g)]).filter(([, list]) => list.length).map(([g, list]) => h('section', {}, g && h('h3', {}, g),
+      h('div', {}, list.map((p) => h('a', { href: `#${p.id}`, 'aria-current': p.id === now?.dataset.id ? 'page' : null, onclick: closeDialog }, p.name))))))));
+}
+function edges() {
+  const nav = $('#nav');
+  const over = !editing() && nav.scrollWidth > nav.clientWidth + 1;
+  const row = nav.parentElement;
+  row.classList.toggle('over', over);
+  row.classList.toggle('more-left', over && nav.scrollLeft > 4);
+  row.classList.toggle('more-right', over && nav.scrollLeft < nav.scrollWidth - nav.clientWidth - 4);
+}
+// With a mouse the tabs can always be dragged. On a phone that would fight with scrolling them: there, only in Customize.
+let tabs;
+function dragTabs() {
+  let dropped = 0; // a drop also fires a click on the tab
+  $('#nav').addEventListener('click', (e) => { if (Date.now() - dropped < 300) e.preventDefault(); });
+  // A page moves among the pages of its own subject, never into another.
+  tabs = Sortable.create($('#nav'), { animation: 150, draggable: '[data-id]', filter: 'button', preventOnFilter: false, forceFallback: true, fallbackTolerance: 6, direction: () => (atSide() ? 'vertical' : 'horizontal'),
+    onMove: (e) => Boolean(e.related.dataset.id) && e.related.dataset.g === e.dragged.dataset.g, onEnd: (e) => { dropped = Date.now(); if (e.oldIndex !== e.newIndex) keepTabs(); } });
 }
 export function start(list, name) {
   use(list);
   title = name;
+  const nav = $('#nav');
+  const row = h('div', { class: 'navrow' });
+  nav.before(row);
+  row.append(nav, h('button', { id: 'menu', class: 'small', 'aria-haspopup': 'dialog' }, 'Menu'));
+  nav.addEventListener('scroll', edges, { passive: true });
+  new ResizeObserver(edges).observe(nav);
+  wide.addEventListener('change', () => { const panel = $('.edit-panel'); if (panel) placePanel(panel); edges(); });
+  // The name on top waits for the first answer: someone outside never reads the hub's own name there.
+  $('.top').classList.add('wait');
+  $('#main').setAttribute('tabindex', '-1');
+  document.body.prepend(h('a', { class: 'skip', href: '#main', onclick: (e) => { e.preventDefault(); $('#main').focus(); } }, 'Skip to the page'));
+  dragTabs();
   window.addEventListener('hashchange', () => { window.scrollTo(0, 0); draw(); });
   refresh().catch((e) => $('#main').replaceChildren(h('p', { class: 'error' }, e.message)));
 }

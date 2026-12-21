@@ -111,6 +111,8 @@ function stretches(p, w, edit) {
   return h('ul', { class: 'stretches' }, days.map((d) => h('li', {}, h('h4', {}, `${weekday(d, true)}, ${day(d)}`, h('span', { class: 'muted' }, dur(sumOf(p, (e) => e.date === d)))), h('ul', {}, p.entries.filter((e) => e.date === d).map(line)))));
 }
 const about = (r) => `${weekday(r.date)}, ${day(r.date)}, ${clockTime(r.start_at)} to ${clockTime(r.end_at)}: about ${dur(hoursOf([r]))}`;
+// Owners who add time by hand and approve their own week.
+const keeps = () => owner() && S.user.keeps_time;
 const answered = (r) => (r.state === 'waiting' ? tag('waiting for an owner') : tag(`${r.state} by ${r.by_name}`, r.state === 'accepted' ? 'good' : 'warn'));
 // Missed time someone reported, with where it stands. after: what to draw once one is withdrawn.
 function reported(p, after) {
@@ -179,7 +181,7 @@ function tagForm(p, e) {
     h('div', { class: 'fields' }, h('div', { class: 'field' }, h('label', { for: 't-seat' }, 'For'), seat), h('div', { class: 'field' }, h('label', { for: 't-note' }, 'Note (optional)'), note)), error,
     h('div', { class: 'buttons' }, h('button', { type: 'submit', class: 'primary' }, 'Save'), h('button', { type: 'button', onclick: closeDialog }, 'Cancel'), twice('Delete', run(() => api('DELETE', `/api/time-entry/${e.id}`, {}), 'Deleted')))));
 }
-const reportForm = (p, w) => timeForm({ p, w, why: ['What happened?', true], title: 'Report missed time', button: 'Send to an owner',
+const reportForm = (p, w) => timeForm({ p, w, why: ['What happened?', true], title: 'Report missed time', button: 'Send for review',
   intro: 'For work the timer did not catch. An owner looks at it and adds it to your week. The reason is only so the week is right.',
   save: async (v) => { await api('POST', '/api/time-report', v); toast('Reported. It counts once an owner accepts it'); await refresh(); } });
 // Left on for more than ten hours: nobody guesses the end. An owner sets it; anyone else says it and why, and an owner confirms.
@@ -235,17 +237,18 @@ function weekPart(me, w, now) {
   const open = k.state === 'open' || k.state === 'returned';
   const go = (to) => () => { view = to; repaint?.(); };
   const back = async () => { await api('POST', '/api/time-week', { do: 'back', week: w }); toast('Taken back. Change it and send it again'); await refresh(); };
+  const own = async () => { await api('POST', '/api/time-week', { do: 'approve', week: w, person_id: me.id, sent_at: k.sent_at }); toast('Approved'); await refresh(); };
   const on = (iso) => day(iso.slice(0, 10));
-  // An owner writes time by hand, until the week is approved. Everyone else reports it, also into an approved week.
-  const byHand = owner() ? k.state !== 'approved' && h('button', { 'data-key': 'add', onclick: () => handForm(me, w, null, refresh) }, 'Add time') : k.state !== 'sent' && h('button', { 'data-key': 'add', onclick: () => reportForm(me, w) }, 'Report missed time');
-  const edit = owner() ? k.state !== 'approved' && ((e) => handForm(me, w, e, refresh)) : open && ((e) => tagForm(me, e));
+  // An owner who keeps hours writes time by hand, until the week is approved. Everyone else reports it, also into an approved week.
+  const byHand = keeps() ? k.state !== 'approved' && h('button', { 'data-key': 'add', onclick: () => handForm(me, w, null, refresh) }, 'Add time') : k.state !== 'sent' && h('button', { 'data-key': 'add', onclick: () => reportForm(me, w) }, 'Report missed time');
+  const edit = keeps() ? k.state !== 'approved' && ((e) => handForm(me, w, e, refresh)) : open && ((e) => tagForm(me, e));
   return [
     h('div', { class: 'head' }, h('h2', {}, w === now ? 'This week' : w === addDays(now, -7) ? 'Last week' : `Week of ${day(w)}`, ' ', stateTag(k.state, w < now)),
       h('div', { class: 'buttons' }, h('button', { 'aria-label': 'Week before', 'data-key': 'prev', onclick: go(addDays(w, -7)) }, '‹'), h('span', { class: 'muted' }, span(w)), h('button', { 'aria-label': 'Week after', 'data-key': 'next', disabled: w >= now, onclick: go(addDays(w, 7)) }, '›'),
         w !== now && h('button', { 'data-key': 'now', onclick: go(now) }, 'This week'), byHand)),
     k.state === 'returned' && h('div', { class: 'note returned' }, h('b', {}, `${k.by_name ?? 'Your approver'} sent this week back${k.at ? `, ${on(k.at)}` : ''}:`), h('p', { class: 'pre' }, k.comment), h('small', {}, 'Change what is needed and send it again.')),
-    k.state === 'sent' && h('p', { class: 'buttons' }, h('span', {}, `Sent ${on(k.sent_at)}. Until someone approves it, you can take it back to change it or to report missed time.`), h('button', { class: 'small', 'data-key': 'back', onclick: attempt(back) }, 'Take it back')),
-    k.state === 'approved' && h('p', { class: 'muted' }, `Approved by ${k.by_name}, ${on(k.at)}. ${owner() ? 'To change it, it has to be opened again.' : 'If something is missing, report it and an owner opens the week again.'}`),
+    k.state === 'sent' && h('p', { class: 'buttons' }, h('span', {}, `Sent ${on(k.sent_at)}. Until someone approves it, you can take it back to change it or to report missed time.`), h('button', { class: 'small', 'data-key': 'back', onclick: attempt(back) }, 'Take it back'), keeps() && h('button', { class: 'small primary', 'data-key': 'approve', onclick: attempt(own) }, 'Approve my week')),
+    k.state === 'approved' && h('p', { class: 'muted' }, `Approved by ${k.by_name}, ${on(k.at)}. ${owner() ? 'To change it, it has to be opened again.' : 'If something is missing, report it and an owner opens the week again.'} `, keeps() && h('button', { class: 'small', 'data-key': 'reopen', onclick: () => decideForm(me, w, 'reopen') }, 'Open it again')),
     grid(me, w), stretches(me, w, edit), reported(me, refresh), open && sendForm(me, w, now)];
 }
 // Last week still open is the first thing they see, but only once they have hours in it or have sent a week before: nothing to ask on day one.
@@ -281,7 +284,7 @@ function clockBlock() {
 }
 
 /* ---------- approving ---------- */
-const waiting = () => rows('time_weeks').filter((x) => x.state === 'sent' && x.person_id !== S.user.person_id);
+const waiting = () => rows('time_weeks').filter((x) => x.state === 'sent' && (x.person_id !== S.user.person_id || keeps()));
 const toAnswer = () => rows('time_reports').filter((r) => r.state === 'waiting').sort((a, b) => a.sent_at.localeCompare(b.sent_at));
 // Seven small bars, Monday to Sunday, and a line at a fifth of the agreed week: a strange week shows before reading a number.
 function bars(p, w) {
@@ -319,7 +322,7 @@ function answers() {
     h('p', { class: 'muted' }, owner() ? 'Work the timer did not catch. Accepted, it is added to their week with your name. Until you answer, it counts for nothing and their week cannot be approved.' : 'Work the timer did not catch. Only an owner answers these; until then their week cannot be approved.'),
     h('ul', { class: 'weeks answers' }, list.map((r) => h('li', { class: 'look' }, h('div', { class: 'wk-who' }, h('b', {}, name(r)), h('small', {}, `reported ${day(r.sent_at.slice(0, 10))}`)),
       h('div', {}, h('b', {}, seatOf(r.engagement_id)), h('small', {}, about(r))), h('div', { class: 'me-status' }, h('span', { class: 'me-note' }, r.reason)),
-      owner() ? h('div', { class: 'buttons' }, h('button', { class: 'primary', 'aria-label': `Accept ${name(r)}, ${about(r)}`, onclick: put(r, { do: 'accept' }, 'Accepted') }, 'Accept'), h('button', { 'aria-label': `Correct and accept ${name(r)}`, onclick: () => fix(r) }, 'Correct'), h('button', { 'aria-label': `Decline ${name(r)}`, onclick: () => no(r) }, 'Decline')) : h('span')))));
+      owner() ? h('div', { class: 'buttons' }, h('button', { 'aria-label': `Decline ${name(r)}`, onclick: () => no(r) }, 'Decline'), h('button', { 'aria-label': `Correct and accept ${name(r)}`, onclick: () => fix(r) }, 'Correct'), h('button', { class: 'primary', 'aria-label': `Accept ${name(r)}, ${about(r)}`, onclick: put(r, { do: 'accept' }, 'Accepted') }, 'Accept')) : h('span')))));
 }
 async function approveView() {
   const now = thisWeek();
@@ -347,10 +350,10 @@ async function approveView() {
   const row = ({ p, total, flags }) => {
     const st = p.week.state;
     // An owner corrects a week by hand from here, until it is approved.
-    const byHand = owner() && st !== 'approved';
+    const byHand = keeps() && st !== 'approved';
     const inside = () => [grid(p, w), stretches(p, w, byHand && ((e) => handForm(p, w, e, stay))), reported(p, stay), byHand && h('p', { class: 'buttons' }, h('button', { class: 'small', onclick: () => handForm(p, w, null, stay) }, `Add time for ${p.name}`))].flat().filter(Boolean);
     const detail = h('div', { class: 'wk-detail', hidden: !shown.has(p.id) }, shown.has(p.id) && inside());
-    const more = h('button', { class: 'small', 'aria-expanded': String(shown.has(p.id)), 'aria-label': `Detail of ${p.name}`, onclick: () => {
+    const more = h('button', { 'aria-expanded': String(shown.has(p.id)), 'aria-label': `Detail of ${p.name}`, onclick: () => {
       const on = detail.hidden;
       shown[on ? 'add' : 'delete'](p.id);
       if (on && !detail.firstChild) detail.append(...inside());
@@ -361,13 +364,13 @@ async function approveView() {
     return h('li', { class: st === 'sent' ? (flags.length || open(p) ? 'look' : 'fine') : '' }, who(p), bars(p, w), sum(p, total),
       h('div', { class: 'me-status' }, p.week.note && h('span', { class: 'me-note' }, `Their note: ${p.week.note}`), st === 'returned' && p.week.comment && h('span', { class: 'me-note' }, `Sent back: ${p.week.comment}`),
         open(p) > 0 && tag(`${count(open(p), 'report')} of missed time to answer first`, 'warn'), flags.map((f) => tag(f, 'warn')), st === 'sent' && !flags.length && !open(p) && tag('nothing strange', 'good')),
-      h('div', { class: 'buttons' }, st === 'sent' && h('button', { class: 'primary', disabled: open(p) > 0, 'aria-label': `Approve ${p.name}`, onclick: approve(p) }, 'Approve'), st === 'sent' && h('button', { 'aria-label': `Send back ${p.name}`, onclick: () => decideForm(p, w, 'return') }, 'Send back'),
-        st === 'approved' && h('button', { class: 'small', 'aria-label': `Open ${p.name} again`, onclick: () => decideForm(p, w, 'reopen') }, 'Open again'), more),
+      h('div', { class: 'buttons' }, more, st === 'approved' && h('button', { 'aria-label': `Open ${p.name} again`, onclick: () => decideForm(p, w, 'reopen') }, 'Open again'),
+        st === 'sent' && h('button', { 'aria-label': `Send back ${p.name}`, onclick: () => decideForm(p, w, 'return') }, 'Send back'), st === 'sent' && h('button', { class: 'primary', disabled: open(p) > 0, 'aria-label': `Approve ${p.name}`, onclick: approve(p) }, 'Approve')),
       detail);
   };
-  // Nobody approves their own: it is shown so they know where it stands.
+  // Their own week is approved from My time, by owners who keep hours. Here it only shows where it stands.
   const own = data.me && (data.me.seats.length > 0 || data.me.entries.length > 0 || data.me.used || data.me.week.state !== 'open') && h('li', { class: 'own' }, who(data.me, ' (you)'), bars(data.me, w), sum(data.me, sumOf(data.me)),
-    h('div', { class: 'me-status' }, h('span', {}, { open: 'Not sent yet.', returned: 'Sent back to you.', sent: 'An owner or another lead approves yours.', approved: 'Approved.' }[data.me.week.state])), h('a', { class: 'more', href: '#time/mine', onclick: () => { view = w; } }, 'Open my week'));
+    h('div', { class: 'me-status' }, h('span', {}, { open: 'Not sent yet.', returned: 'Sent back to you.', sent: keeps() ? 'Sent. Approve it in your week.' : 'An owner or another lead approves yours.', approved: 'Approved.' }[data.me.week.state])), h('a', { class: 'more', href: '#time/mine', onclick: () => { view = w; } }, 'Open my week'));
   return [
     answers(),
     h('div', { class: 'head' }, h('h2', {}, w === now ? 'This week' : w === addDays(now, -7) ? 'Last week' : `Week of ${day(w)}`), h('div', { class: 'buttons' },
@@ -414,13 +417,13 @@ async function monthView() {
 
 async function timePage() {
   const n = waiting().length + (owner() ? toAnswer().length : 0);
-  const tabs = [S.user.person_id && ['mine', 'My time', clockBlock], staff() && ['approve', `Approve weeks${n ? ` (${n})` : ''}`, approveView], staff() && ['month', 'Month', monthView]].filter(Boolean);
+  const tabs = [S.user.person_id && ['mine', 'My time', clockBlock], staff() && ['approve', `Approve weeks${n ? ` (${n})` : ''}`, approveView], staff() && ['month', 'Hours by month', monthView]].filter(Boolean);
   const tab = tabs.find(([id]) => id === at()[1]) ?? tabs[0];
   return [tabs.length > 1 && h('nav', { class: 'tabs', 'aria-label': 'Time' }, tabs.map((t) => h('a', { href: `#time/${t[0]}`, 'aria-current': t === tab ? 'page' : null }, t[1]))), await tab[2]()];
 }
 
 export default {
-  pages: () => { watch(); return [{ id: 'time', name: 'Time', show: () => staff() || (S.user.role === 'assistant' && Boolean(S.user.person_id)), draw: timePage }]; },
+  pages: () => { watch(); return [{ id: 'time', name: 'Time', group: 'Team', show: () => staff() || (S.user.role === 'assistant' && Boolean(S.user.person_id)), draw: timePage }]; },
   clock: () => S.user.role === 'member' && [clockBlock()],
   // Today stays calm: one line for the weeks to approve, one for the people who have not sent, and for owners one for missed time.
   todos() {

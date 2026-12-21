@@ -105,6 +105,8 @@ test('cash by week: starts from the bank, counts each thing once, and finds the 
   assert.equal(flow.low.close, flow.weeks.at(-1).close);
   assert.equal(flow.weeks.flatMap((w) => w.items).filter((x) => x.name === 'Rent' && x.date < '2027-01-01').length, 1);
   assert.equal(cashflow({ today, d: { ...d, balances: [] }, linesFor: plan }).known, false);
+  const evening = cashflow({ today, d: { ...d, balances: [{ id: 3, account: 'Main', date: '2026-12-17', amount_cents: 80000 }] }, linesFor: plan });
+  assert.deepEqual([evening.known, evening.today, evening.asOf], [true, 80000, today], 'a balance read at night carries the UTC day, tomorrow');
 });
 
 test('alerts say what moved, stop once it is explained, and stay quiet without costs', () => {

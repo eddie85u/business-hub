@@ -16,6 +16,14 @@ const d = {
 };
 const find = (list, key) => list.lines.find((l) => l.key === key);
 
+test('a client served through a partner is invoiced to the partner', () => {
+  const clients = [...d.clients, { id: 90, name: 'Partner firm' }].map((c) => (c.id === d.engagements[0].client_id ? { ...c, partner_id: 90 } : c));
+  const line = find(monthList('2026-12', { ...d, clients, invoices: [{ id: 900, client_id: 90, period: '2026-12', amount_cents: 310000, status: 'sent', number: 'P-1' }] }), 'seat:1');
+  assert.equal(line.who, 'Partner firm');
+  assert.match(line.what, new RegExp(`^${d.clients.find((c) => c.id === d.engagements[0].client_id).name}, `));
+  assert.equal(line.found?.name, 'P-1');
+});
+
 test('each amount is worked out by its own rule: full month, part of a month, or hours', () => {
   const dec = monthList('2026-12', d);
   assert.equal(find(dec, 'seat:1').amount, 310000);
@@ -96,6 +104,70 @@ test('ticks and notes are signed, and a tick shows when the amount changed later
   await call('sol@x.co', 'PUT', `/api/rows/month_extras/${id}`, { ...line, month: '2027-01' });
   assert.equal((await call('sol@x.co', 'GET', '/api/month-end/202701')).data.lines.find((l) => l.extra === id).done, true);
   assert.equal((await call('sol@x.co', 'GET', '/api/month-end/202612')).data.gone.length, 0);
+});
+
+test('how a line was paid: the real day, the local amount and the account, kept until someone changes them', async () => {
+  const { call } = await hub();
+  const { data: { id } } = await call('sol@x.co', 'POST', '/api/rows/month_extras', { month: '2026-12', side: 'out', who: 'Printer', amount_cents: 5000 });
+  const mark = (who, body) => call(who, 'POST', '/api/month-end', { month: '2026-12', line: `extra:${id}`, done: true, note: null, ...body });
+  const line = async (who = 'owner@x.co') => (await call(who, 'GET', '/api/month-end/202612')).data.lines.find((l) => l.extra === id);
+  const paid = { paid_on: '2026-01-05', local_cents: 20500050, paid_from: 'Main account' };
+  assert.equal((await mark('sol@x.co', paid)).status, 200);
+  const is = async () => { const l = await line(); return [l.done, l.paid_on, l.local_cents, l.paid_from]; };
+  assert.deepEqual(await is(), [true, '2026-01-05', 20500050, 'Main account']);
+  assert.deepEqual((await call('sol@x.co', 'GET', '/api/month-end/202612')).data.accounts, ['Main account']);
+  await mark('owner@x.co', { note: 'Receipt by email' });
+  assert.deepEqual(await is(), [true, '2026-01-05', 20500050, 'Main account'], 'a note does not wipe the payment');
+  await mark('owner@x.co', { done: false });
+  assert.deepEqual(await is(), [false, null, 20500050, 'Main account'], 'open again, so not paid on any day');
+  for (const bad of [{ paid_on: '2999-01-01' }, { paid_on: 'soon' }, { local_cents: -1 }, { local_cents: 1.5 }, { paid_from: 'x'.repeat(101) }, { paid_from: 7 }]) assert.equal((await mark('owner@x.co', bad)).status, 400, JSON.stringify(bad).slice(0, 40));
+  assert.equal((await mark('owner@x.co', { line: 'seat:2', paid_from: 'Main account' })).status, 400, 'an invoice is not a payment');
+  const lead = await call('lead@x.co', 'GET', '/api/month-end/202612');
+  assert.ok(!lead.text.includes('Main account') && !lead.text.includes('20500050'));
+  assert.equal((await call('ana@x.co', 'GET', '/api/month-end/202612')).status, 403);
+});
+
+test('legal names and tax documents are for owners only', async () => {
+  const { call } = await hub();
+  const row = { who: 'Ana', legal_name: 'Ana Legal Name', document: 'ID 55443322' };
+  for (const who of ['sol@x.co', 'lead@x.co', 'ana@x.co']) assert.equal((await call(who, 'POST', '/api/rows/payees', row)).status, 403, who);
+  assert.equal((await call('owner@x.co', 'POST', '/api/rows/payees', row)).status, 200);
+  assert.ok((await call('owner@x.co', 'GET', '/api/all')).text.includes('55443322'));
+  for (const who of ['sol@x.co', 'lead@x.co', 'ana@x.co']) for (const url of ['/api/all', '/api/month-end/202612']) assert.ok(!(await call(who, 'GET', url)).text.includes('55443322'), `${who} ${url}`);
+});
+
+test('a person invoices their own month: the hub fills the amount, and nobody else sees the paper', async () => {
+  const { call, all, db } = await hub({ settings: { our_legal_name: 'Us LLC', our_tax_id: 'T-1', official_invoice_countries: 'Argentina' } });
+  const month = new Date().toISOString().slice(0, 7);
+  db.sql.exec(`UPDATE pay_terms SET start_date = '2026-01-01'; INSERT INTO pay_terms (id, person_id, amount_cents, start_date) VALUES (2, 2, 76543, '2026-01-01');`);
+  const id = month.replace('-', '');
+  const mine = await call('ana@x.co', 'GET', `/api/person-invoice/${id}`);
+  assert.equal(mine.status, 200);
+  assert.deepEqual([mine.data.total, mine.data.to.name, mine.data.invoice, mine.data.next], [87654, 'Us LLC', null, '001']);
+  assert.ok(!mine.text.includes('76543') && !mine.text.includes('Acme'), 'no one else, and no client name');
+  for (const [who, path, status] of [['ana@x.co', `${id}2`, 403], ['lead@x.co', `${id}1`, 403], ['sol@x.co', `${id}1`, 403], ['lost@x.co', id, 403], ['ana@x.co', '209912', 400], ['ana@x.co', '202613', 400], ['owner@x.co', `${id}99`, 404]]) assert.equal((await call(who, 'GET', `/api/person-invoice/${path}`)).status, status, `${who} ${path}`);
+  const form = { month, legal_name: 'Ana Legal', document: 'ID 55443322', address: 'Street 1', country: 'Colombia' };
+  const send = (who, more) => call(who, 'POST', '/api/person-invoice', { ...form, ...more });
+  assert.equal((await send('ana@x.co', { person_id: 2 })).status, 403);
+  assert.equal((await send('lead@x.co', { person_id: 1 })).status, 403);
+  assert.equal((await send('ana@x.co', { document: ' ' })).status, 400);
+  assert.equal((await send('ana@x.co', { country: 'argentina' })).status, 400, 'the official number first');
+  db.count.queries = 0;
+  assert.equal((await send('ana@x.co', { total_cents: 999999, number: '777' })).status, 200);
+  assert.ok(db.count.queries <= 50);
+  assert.deepEqual(all('SELECT number, total_cents, state, made_by FROM person_invoices'), [{ number: '001', total_cents: 87654, state: 'sent', made_by: 'Ana' }], 'the amount is ours, not typed');
+  const line = async (who) => (await call(who, 'GET', `/api/month-end/${id}`)).data.lines.find((l) => l.key === 'pay:1');
+  assert.deepEqual((await line('sol@x.co')).invoice, { number: '001', state: 'sent', off: null });
+  for (const who of ['sol@x.co', 'lead@x.co', 'beto@x.co', 'ana@x.co']) for (const url of ['/api/all', `/api/month-end/${id}`]) assert.ok(!(await call(who, 'GET', url)).text.includes('55443322'), `${who} ${url}`);
+  const back = (who, comment) => call(who, 'POST', '/api/person-invoice-back', { id: 1, comment });
+  assert.deepEqual([(await back('ana@x.co', 'x')).status, (await back('owner@x.co', ' ')).status, (await back('owner@x.co', 'Wrong address')).status], [403, 400, 200]);
+  assert.equal((await call('ana@x.co', 'GET', `/api/person-invoice/${id}`)).data.invoice.comment, 'Wrong address');
+  assert.equal((await send('ana@x.co', { address: 'Street 2' })).status, 200);
+  await call('owner@x.co', 'POST', '/api/month-end', { month, line: 'pay:1', done: true, note: null });
+  assert.equal((await send('ana@x.co')).status, 409, 'a paid month keeps its paper');
+  assert.equal(all('SELECT count(*) AS n FROM payees')[0].n, 1);
+  assert.equal((await send('owner@x.co', { person_id: 2, country: 'Argentina', official: 'E-0001-5' })).status, 200, 'an owner prepares one for somebody');
+  assert.equal((await call('beto@x.co', 'GET', `/api/person-invoice/${id}`)).data.invoice.official, 'E-0001-5');
 });
 
 test('pay cannot overlap, and a seat by the hour needs its rate', async () => {
