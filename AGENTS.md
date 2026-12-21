@@ -32,7 +32,7 @@ The library behind every hub. Owner's request, 2026-12-16: a core plus modules, 
 ## Work on it
 Any person or AI tool can: this file and the READMEs say all that is needed, and `CLAUDE.md` only points here.
 
-`npm test` before every commit. `npm run site` builds the public page: every module at the root, the starter in `starter/`, and the module picker in `choose/` (`demo/choose.mjs`). When tables or the invented company change, raise the versions in `demo/site.mjs`, so browsers start clean. `demo/build.mjs <config> <folder>` does the same for any hub: the real server code and an SQLite database run inside the browser. Look at it at 412, 820, 1440 and 2200 wide.
+`npm test` before every commit. `npm run site` builds the public site: the landing page at the root (`site/`), every module in `demo/`, the starter in `starter/`, and the module picker in `choose/` (`demo/choose.mjs`). The landing page reads the modules by itself; its words, its table of who sees what and its screens (`site/*.webp`) are written by hand, so check them when a role or a screen changes. `brand/` is the project's own logo, not any hub's: a hub's look is its theme. When tables or the invented company change, raise the versions in `demo/site.mjs`, so browsers start clean. `demo/build.mjs <config> <folder>` does the same for any hub: the real server code and an SQLite database run inside the browser. Look at it at 412, 820, 1440 and 2200 wide.
 
 ## Not done yet
 - Alegra ran with a real account for the first time on 2026-12-17 (the login header and a void invoice were fixed then). Still to confirm: the currency of a payment on a dollar invoice and the name of the bank balance field.

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Business Hub</title>
+<meta name="description" content="One private place to see your clients, your work and your money, and what to decide next. A core plus {{COUNT}} modules: take only what your business needs.">
+<meta name="theme-color" content="#1b35f5">
+<link rel="canonical" href="{{HOME}}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{{HOME}}">
+<meta property="og:title" content="Business Hub">
+<meta property="og:description" content="One private place to run the business. A core plus the modules you need.">
+<meta property="og:image" content="{{HOME}}brand/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="brand/icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="brand/icon-180.png">
+<link rel="preload" href="landing/display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="landing/text.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+{{CSS}}
+</style>
+<script>
+// The demo used to live at this address: an old link to one of its pages still opens it.
+if (/^#[a-z-]+(\/|$)/.test(location.hash) && !/^#(top|main|modules|inside|start|privacy|try)$/.test(location.hash)) location.replace('demo/' + location.hash);
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header>
+  <a class="logo" href="#top" aria-label="Business Hub, top of the page"><img src="brand/logo-dark.svg" alt="" width="196" height="32"></a>
+  <nav aria-label="Main"><a href="#modules">Modules</a><a href="#privacy">Privacy</a><a href="{{REPO}}">GitHub</a><a class="go" href="demo/">Live demo</a></nav>
+</header>
+<main id="main">
+<section class="stage" id="top">
+  <div class="scene" aria-hidden="true"><canvas></canvas></div>
+  <div class="act hero"><div>
+    <h1>One private place to run the business</h1>
+    <p>See your clients, your work and your money together, and what to decide next. Take the core, then add only the modules you need.</p>
+    <p class="links"><a class="btn" href="demo/">Open the live demo</a><a class="btn ghost" href="choose/">Choose your modules</a></p>
+  </div></div>
+  <div class="act"><div>
+    <h2>It starts with a core</h2>
+    <p>The login, the roles, records that keep their history, charts and settings. Every hub has it, with four pages: Today, People, Access and Setup.</p>
+  </div></div>
+  <div class="act"><div>
+    <h2>Modules snap onto it</h2>
+    <p>There are {{COUNT}}, and they get better together. Add deals, and the forecast counts what you may win. Add seats, and it writes the monthly fees by itself.</p>
+  </div></div>
+  <div class="act last"><div>
+    <h2>And it is one hub</h2>
+    <p>Yours, with only the parts you chose. For the ones you left out, it tells you what each would add.</p>
+  </div></div>
+</section>
+
+<section class="fits band">
+  <h2>Who it fits</h2>
+  <ul>
+{{FITS}}
+  </ul>
+</section>
+
+<section class="inside" id="inside">
+  <div class="band"><h2>Look inside</h2><p class="lead">Screens from the live demo. The company, its people and its numbers are invented.</p></div>
+  <div class="cards">
+{{SHOTS}}
+  </div>
+</section>
+
+<section class="modules band" id="modules">
+  <div class="head"><h2>Build yours</h2><p class="lead">Press the ones your business needs. {{LEANING}} of them build on another one, and bring it along.</p></div>
+  <div class="build">
+    <ul id="wall">
+{{MODULES}}
+    </ul>
+    <aside>
+      <svg id="mini" viewBox="0 0 6 6" aria-hidden="true"></svg>
+      <p id="tally" aria-live="polite">Pick a module to start.</p>
+      <a class="btn" id="carry" href="choose/">Write my settings file</a>
+    </aside>
+  </div>
+</section>
+
+<section class="start band" id="start">
+  <h2>From here to your own hub</h2>
+  <ol>
+{{STEPS}}
+  </ol>
+</section>
+
+<section class="privacy" id="privacy">
+  <div class="band">
+    <div class="tell">
+      <h2>Each person sees their part, and nobody else sees anything</h2>
+      <p>Every business has its own database, so a mistake in one hub cannot show another’s data.</p>
+      <p>Cloudflare checks who is signing in before any page loads, and the hub checks the signature again.</p>
+      <p>The server decides what each role gets, and every change to a record is kept. The connection to your billing system only reads.</p>
+    </div>
+    <div class="who">
+      <fieldset><legend>See it as</legend><div class="roles">{{ROLES}}</div></fieldset>
+      <ul id="records">
+{{RECORDS}}
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="try band" id="try">
+  <h2>Try it with an invented company</h2>
+  <p class="lead">It runs entirely in your browser. Change anything: nothing is sent, and you can start over.</p>
+  <ul>
+    <li><a href="demo/"><b>The full hub</b><span>All {{COUNT}} modules, seen as an owner, a lead, a member or the public.</span></a></li>
+    <li><a href="starter/"><b>The small one</b><span>Only money and deals. Enough for almost any business that invoices.</span></a></li>
+    <li><a href="choose/"><b>Choose your modules</b><span>Tick what you need and copy your settings file.</span></a></li>
+  </ul>
+</section>
+</main>
+<footer class="band">
+  <img src="brand/logo-dark.svg" alt="Business Hub" width="196" height="32" loading="lazy">
+  <p>The code is public to read on <a href="{{REPO}}">GitHub</a>. It has no license yet, so please ask before using it.</p>
+</footer>
+<script type="application/json" id="data">{{DATA}}</script>
+<script type="module" src="landing/landing.js"></script>
+</body>
+</html>

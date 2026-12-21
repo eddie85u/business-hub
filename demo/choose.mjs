@@ -4,9 +4,9 @@ import { readdirSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-async function load(folder, file) {
+export async function load(folder, file) {
   const out = [];
   for (const name of readdirSync(folder).sort()) {
     const f = join(folder, name, file);
@@ -40,7 +40,7 @@ button, input[type=text] { font: inherit; padding: 8px 14px; border-radius: 8px;
 button { cursor: pointer; } #note { min-height: 1.5em; }
 ol li { margin: 4px 0; }
 </style></head><body>
-<p><a href="../">Back to the demo</a></p>
+<p><a href="../">Business Hub</a> · <a href="../demo/">See the demo</a></p>
 <h1>Choose your modules</h1>
 <p class="muted">Every hub has Today, People, Access and Setup. Tick what else your business needs. A module that needs another one ticks it too. This page writes the settings file; nothing is sent anywhere.</p>
 <div class="row"><label for="title">Name of your hub</label> <input type="text" id="title" value="Business Hub"></div>
@@ -60,6 +60,9 @@ ${connectors.map((m) => row('connector', m)).join('\n')}
 </ol>
 <script>
 const boxes = [...document.querySelectorAll('input[type=checkbox]')];
+// Picks made on the first page of the site come in the address: #financials,crm
+const came = location.hash.slice(1).split(',').filter((n) => boxes.some((b) => b.name === 'module' && b.value === n));
+if (came.length) for (const b of boxes) if (b.name === 'module') b.checked = came.includes(b.value);
 const by = (name) => boxes.find((b) => b.name === 'module' && b.value === name);
 const needsOf = (b) => (b.dataset.needs ? b.dataset.needs.split(' ') : []);
 function write() {

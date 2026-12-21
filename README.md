@@ -1,8 +1,8 @@
-# Business Hub
+<h1><a href="https://eddie85u.github.io/business-hub/"><picture><source media="(prefers-color-scheme: dark)" srcset="brand/logo-dark.svg"><img src="brand/logo-light.svg" alt="Business Hub" height="56"></picture></a></h1>
 
 **One private place where a business sees its clients, its work and its money, and what to decide next.**
 
-**[Try it with an invented company](https://eddie85u.github.io/business-hub/)** · [choose your modules](https://eddie85u.github.io/business-hub/choose/) · [the small version, only money and deals](https://eddie85u.github.io/business-hub/starter/)
+**[See the website](https://eddie85u.github.io/business-hub/)** · [try it with an invented company](https://eddie85u.github.io/business-hub/demo/) · [choose your modules](https://eddie85u.github.io/business-hub/choose/) · [the small version, only money and deals](https://eddie85u.github.io/business-hub/starter/)
 
 ![The dashboard: revenue, margin, EBITDA and cash, what needs a look, and what moved the result](docs/dashboard.png)
 
@@ -59,7 +59,7 @@ Each module works alone and gets better with others. With deals, the forecast co
 3. Add a `theme/` and, if it needs something of its own, `modules/` or `connectors/` next to the config. Those win over the ones here.
 4. Put it online on Cloudflare: a Worker, a D1 database and Access for the login. All have free plans; check the limits for the size of the business.
 
-`npm install`, `npm test`, `npm run site` builds the demos of the web page in `dist/site`. Rules for changing the code: [AGENTS.md](AGENTS.md).
+`npm install`, `npm test`, `npm run site` builds the website and its demos in `dist/site`. Rules for changing the code: [AGENTS.md](AGENTS.md).
 
 ## Privacy
 

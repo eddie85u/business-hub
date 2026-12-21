@@ -1,5 +1,5 @@
-# Tests every push. From main, it also publishes the demo: https://eddie85u.github.io/business-hub/
-name: Test and publish the demo
+# Tests every push. From main, it also publishes the site and its demos: https://eddie85u.github.io/business-hub/
+name: Test and publish the site
 on:
   push:
   pull_request:
