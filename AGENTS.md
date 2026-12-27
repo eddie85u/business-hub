@@ -5,7 +5,7 @@ The library behind every hub. Owner's request, 2026-12-16: a core plus modules, 
 **This repo is public.** Nothing about a real business goes in it: no names, numbers, emails, private links or plans, also not in commit messages. Each push to `main` tests and publishes the [demo page](https://eddie85u.github.io/business-hub/).
 
 ## Where a change goes
-- **Useful to any business of that kind:** here. Then `node copy-to.mjs <business repo>`, test there, push there. A change here never reaches a live hub by itself.
+- **Useful to any business of that kind:** for now it is made and tested first in the live hub's repo, then its general part comes here with no real names (see "Not done yet"). A change here never reaches a live hub by itself: `node copy-to.mjs <business repo>` carries it, but it overwrites that repo's copy, so never run it over a hub with changes this library lacks.
 - **Only one business wants it:** that business's repo, in its own `modules/`, `connectors/`, `theme/` or `hub.config.js`. Never an `if` with a business's name here.
 - **Real client, people or money data:** nowhere in git, and never in a demo.
 
