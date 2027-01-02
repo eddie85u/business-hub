@@ -38,6 +38,7 @@ async function look(ctx, id) {
       const old = before.map((r) => r.words[l.key] && reuse(r.words[l.key], r.period, one.period)).find(Boolean);
       l.what = words[l.key] ?? old ?? (doc.lines.length === 1 && open.length === 1 ? open[0].role : l.original);
     }
+    if (detail.credited) check.push(`A credit note took ${detail.credited} ${detail.currency} off this invoice in the billing system. This copy shows the invoice whole: send the credit note with it`);
     if (!mine) missing.push('Read the words of each line and save them once');
     if (new Set(doc.lines.map((l) => l.what)).size < doc.lines.length) check.push('Two lines say the same. Add the project or the person, so the client can tell them apart');
   } else {
@@ -158,7 +159,7 @@ export default {
     ['ach_routing', 'text', 'ACH: routing number, nine digits', { default: '' }], ['ach_account', 'text', 'ACH: account number', { default: '' }], ['ach_type', 'text', 'ACH: checking or savings', { default: '' }]],
   // After each page of invoices of a sync (financials, `receive`). The first statement also clears what a voided invoice left, since its id can be used again.
   async billed(ctx, source, list) {
-    const rows = list.filter((x) => x.detail).map((x) => ({ id: x.external_id, body: JSON.stringify({ ...x.detail, currency: x.currency, total: x.amount }) }));
+    const rows = list.filter((x) => x.detail).map((x) => ({ id: x.external_id, body: JSON.stringify({ ...x.detail, currency: x.currency, total: x.amount + (x.credited ?? 0), credited: x.credited }) }));
     await ctx.db.batch([ctx.db.prepare('DELETE FROM invoice_details WHERE invoice_id NOT IN (SELECT id FROM invoices)'),
       ctx.db.prepare("INSERT OR REPLACE INTO invoice_details (invoice_id, body) SELECT i.id, json_extract(j.value, '$.body') FROM json_each(?1) j JOIN invoices i ON i.source = ?2 AND i.external_id = json_extract(j.value, '$.id')").bind(JSON.stringify(rows), source)]);
   },

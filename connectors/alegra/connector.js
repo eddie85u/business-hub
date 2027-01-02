@@ -1,12 +1,15 @@
 /* Alegra (billing and accounting for Latin America). Read only: this connector never writes to Alegra.
    API facts, checked on developer.alegra.com 2026-12-16: auth with a JWT or email:token, 30 documents a page at most,
    150 requests a minute, ids are text (new ones can be UUID). The API can also write, this file must not.
-   Credit notes are not read: an invoice one cancelled whole comes in as void, a part taken off does not show. Their MCP server (https://mcp.alegra.com)
+   Credit notes are read with the invoices: what one took off an invoice is taken off its amount here, and an invoice
+   one cancelled whole comes in as void. A note paid back in cash with no invoice on it is not read. Their MCP server (https://mcp.alegra.com)
    is for people asking an AI, with OAuth: it is no use to this sync. */
 import { split } from '../../core/dates.js';
 
 const BASE = 'https://api.alegra.com/api/v1';
 const PAGE = 30;
+// Credit notes are few. The newest 300 are read with each page of invoices; older ones no longer count.
+const NOTE_PAGES = 10;
 // Two kinds of key: the new JWT (its own permissions and end date) goes alone, the older token goes with the user's email.
 // The JWT header is not in their docs. It worked in the first real sync (2026-12-17).
 const jwt = (token) => /^eyJ[\w-]+\.[\w-]+\.[\w-]*$/.test(token.trim());
@@ -17,6 +20,13 @@ const STATUS = { draft: 'draft', open: 'sent', closed: 'paid', void: 'void' };
 
 // Closed with nothing paid: a credit note cancelled it. Alegra gives it the same word as a paid one.
 const cancelled = (i) => i.status === 'closed' && num(i.total) > 0 && i.totalPaid !== undefined && num(i.totalPaid) === 0 && !num(i.totalAdvances) && !i.payments?.length;
+
+// What credit notes took off each invoice, by the invoice's id. A note taken back (void) or not issued yet (draft) takes nothing.
+export function credits(notes) {
+  const out = new Map();
+  for (const n of notes) if (!['void', 'draft'].includes(n.status)) for (const i of n.invoices ?? []) out.set(String(i.id), (out.get(String(i.id)) ?? 0) + num(i.amount));
+  return out;
+}
 
 // Alegra leaves the currency out when it is the company's own.
 const money = (doc, local) => (doc.currency?.code && doc.currency.code !== local ? { currency: doc.currency.code, local: { currency: local, per: num(doc.currency.exchangeRate) } } : { currency: local });
@@ -37,12 +47,14 @@ function parts(total, categories) {
 }
 
 export const translate = {
-  invoices(list, { local }) {
+  invoices(list, { local, credited = new Map() }) {
     const out = { invoices: [], payments: [] };
     for (const i of list) {
       const cash = money(i, local);
+      const total = num(i.total);
+      const off = Math.min(credited.get(String(i.id)) ?? 0, total);
       const t = i.numberTemplate ?? {};
-      out.invoices.push({ external_id: `invoice:${i.id}`, number: t.fullNumber ?? (`${t.prefix ?? ''}${t.number ?? ''}` || null), client: { external_id: `contact:${i.client?.id}`, name: i.client?.name }, date: i.date, due_date: i.dueDate, status: cancelled(i) ? 'void' : STATUS[i.status] ?? 'sent', amount: num(i.total), ...cash, detail: detail(i) });
+      out.invoices.push({ external_id: `invoice:${i.id}`, number: t.fullNumber ?? (`${t.prefix ?? ''}${t.number ?? ''}` || null), client: { external_id: `contact:${i.client?.id}`, name: i.client?.name }, date: i.date, due_date: i.dueDate, status: cancelled(i) || (off > 0 && off >= total) ? 'void' : STATUS[i.status] ?? 'sent', amount: Math.round((total - off) * 100) / 100, ...(off > 0 ? { credited: off } : {}), ...cash, detail: detail(i) });
       out.payments.push(...paymentsOf(i, 'invoice', `invoice:${i.id}`, 'in', cash));
     }
     return out;
@@ -105,15 +117,26 @@ export default {
   steps: ['invoices', 'bills', 'payments', 'accounts'],
   // One page. next: where the following page starts, or null when this step is done.
   async page({ step, start, since, today, env, settings, fetch }) {
-    const q = `start=${start}&limit=${PAGE}&order_field=date&order_direction=DESC`;
-    const res = await fetch(`${BASE}${PATHS[step](q)}`, { headers: { Accept: 'application/json', Authorization: sign(env) } });
-    if (res.status === 401 || res.status === 403) throw problem('Alegra refused the key. It may have ended, or the email or the token is wrong');
-    if (res.status === 429) throw problem('Alegra asked us to slow down. We carry on in a few minutes');
-    if (!res.ok) throw problem(`Alegra answered with an error (${res.status})`);
-    const list = await res.json();
-    if (!Array.isArray(list)) throw problem('Alegra answered in a way we do not know');
+    const query = (from) => `start=${from}&limit=${PAGE}&order_field=date&order_direction=DESC`;
+    const get = async (path, notes) => {
+      const res = await fetch(`${BASE}${path}`, { headers: { Accept: 'application/json', Authorization: sign(env) } });
+      if (res.status === 403 && notes) throw problem('The Alegra key cannot read credit notes. It needs the "Ver" box of credit notes');
+      if (res.status === 401 || res.status === 403) throw problem('Alegra refused the key. It may have ended, or the email or the token is wrong');
+      if (res.status === 429) throw problem('Alegra asked us to slow down. We carry on in a few minutes');
+      if (!res.ok) throw problem(`Alegra answered with an error (${res.status})`);
+      const got = await res.json();
+      if (!Array.isArray(got)) throw problem('Alegra answered in a way we do not know');
+      return got;
+    };
+    const notes = [];
+    for (let at = 0; step === 'invoices' && at < NOTE_PAGES * PAGE; at += PAGE) {
+      const got = await get(`/credit-notes?${query(at)}`, true);
+      notes.push(...got);
+      if (got.length < PAGE) break;
+    }
+    const list = await get(PATHS[step](query(start)));
     const recent = step === 'accounts' ? list : list.filter((x) => x.date >= since);
     const more = list.length === PAGE && recent.length === list.length;
-    return { items: translate[step](recent, { local: settings.alegra_currency, today }), next: more ? start + PAGE : null };
+    return { items: translate[step](recent, { local: settings.alegra_currency, today, credited: credits(notes) }), next: more ? start + PAGE : null };
   },
 };

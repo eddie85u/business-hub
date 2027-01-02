@@ -281,7 +281,7 @@ export function alegra({ today, modules = [] }) {
   return async (address, { headers } = {}) => {
     const url = new URL(address);
     if (!headers?.Authorization?.startsWith('Basic ')) return Response.json({ code: 401 }, { status: 401 });
-    const list = lists[url.pathname.replace('/api/v1', '')];
+    const list = lists[url.pathname.replace('/api/v1', '')] ?? [];
     const start = Number(url.searchParams.get('start'));
     return Response.json([...list].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')).slice(start, start + Math.min(30, Number(url.searchParams.get('limit')))));
   };

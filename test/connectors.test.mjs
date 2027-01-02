@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hub } from './helpers.mjs';
-import alegra, { translate } from '../connectors/alegra/connector.js';
+import alegra, { credits, translate } from '../connectors/alegra/connector.js';
 import { alegra as fakeAlegra, seed } from '../demo/company.js';
 import { date, dateOrder, guess, number, parse, toItems } from '../connectors/csv/csv.js';
 
@@ -150,4 +150,28 @@ test('a CSV from anywhere: separators, dates, amounts and the same file twice', 
   assert.deepEqual((await send('owner@x.co', items)).data, { saved: 2, held: 0 });
   await send('owner@x.co', items);
   assert.deepEqual(all('SELECT client_id, amount_cents FROM invoices'), [{ client_id: 1, amount_cents: 150000 }, { client_id: 2, amount_cents: 70000 }]);
+});
+
+test('a credit note takes its part off the invoice, and a whole one voids it', async () => {
+  // Shape from Alegra's API (credit note: status, invoices: [{ id, amount }]), data invented.
+  const inv = (id, total, more) => ({ id, date: '2026-11-02', dueDate: '2026-11-07', status: 'open', client: { id: '5', name: 'Acme LLC' }, numberTemplate: { prefix: 'A-', number: id }, total, totalPaid: 0, ...more });
+  const notes = [{ id: '1', date: '2026-11-20', status: 'open', invoices: [{ id: '1', amount: 100 }] }, { id: '2', date: '2026-11-21', status: 'closed', invoices: [{ id: 1, amount: '50.5' }, { id: '2', amount: 300 }] },
+    { id: '3', date: '2026-11-22', status: 'void', invoices: [{ id: '3', amount: 40 }] }, { id: '4', date: '2026-11-23', status: 'draft', invoices: [{ id: '3', amount: 40 }] }];
+  const asked = [];
+  const r = await alegra.page({ step: 'invoices', start: 0, since: '2026-01-01', today: '2026-12-16', env: keys, settings: { alegra_currency: 'COP' },
+    fetch: async (url) => { asked.push(url); return Response.json(url.includes('/credit-notes') ? notes : [inv('1', 609), inv('2', 300), inv('3', 80)]); } });
+  assert.equal(asked.filter((u) => u.includes('/credit-notes')).length, 1);
+  // 609 less 100 and 50.5. The second is cancelled whole. A void or draft note takes nothing.
+  assert.deepEqual(r.items.invoices.map((i) => [i.number, i.amount, i.credited, i.status]), [['A-1', 458.5, 150.5, 'sent'], ['A-2', 0, 300, 'void'], ['A-3', 80, undefined, 'sent']]);
+  assert.equal(credits([{ status: 'open' }]).size, 0);
+  // The other steps do not ask for them, and a key without that permission says so.
+  const bills = [];
+  await alegra.page({ step: 'bills', start: 0, since: '2026-01-01', today: '2026-12-16', env: keys, settings: { alegra_currency: 'COP' }, fetch: async (url) => { bills.push(url); return Response.json([]); } });
+  assert.equal(bills.length, 1);
+  await assert.rejects(alegra.page({ step: 'invoices', start: 0, since: '2026-01-01', today: '2026-12-16', env: keys, settings: { alegra_currency: 'COP' }, fetch: async () => Response.json({}, { status: 403 }) }), /credit notes/);
+
+  // In the hub: revenue and what is owed use what is left, and the client's copy keeps the legal total.
+  const { call, all } = await hub({ settings: { alegra_currency: 'USD' }, env: { ...keys, FETCH: async (u) => Response.json(u.includes('/credit-notes') ? notes : u.includes('/invoices') ? [inv('1', 609, { items: [{ name: 'Accounting', price: 609, quantity: 1 }] })] : []) } });
+  await sync(call);
+  assert.deepEqual(all("SELECT amount_cents, status FROM invoices WHERE source = 'alegra'"), [{ amount_cents: 45850, status: 'sent' }]);
 });
