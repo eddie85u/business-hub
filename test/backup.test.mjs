@@ -51,3 +51,8 @@ test('a backup fills an empty database again, row for row', async () => {
   assert.deepEqual(fresh.all('SELECT * FROM clients ORDER BY id'), all('SELECT * FROM clients ORDER BY id'));
   assert.deepEqual(fresh.all('SELECT count(*) AS n FROM users'), all('SELECT count(*) AS n FROM users'));
 });
+
+test('a backup that fails does not stop the rest of the run', async () => {
+  const { worker, env } = await hub({ env: { BACKUPS: { head: async () => { throw new Error('bucket down'); } } } });
+  await worker.scheduled({}, env);
+});

@@ -26,7 +26,7 @@ export async function build(configFile, outDir) {
   cpSync(resolve(home, config.theme ?? join(LIB, 'themes/plain')), join(pub, 'theme'), { recursive: true });
   // Only what the page needs: server.js and the tables stay out. Rules of modules left out are copied too, since others may use them.
   for (const name of readdirSync(join(LIB, 'modules'))) if (existsSync(join(LIB, 'modules', name, 'rules.js'))) cpSync(join(LIB, 'modules', name, 'rules.js'), join(pub, 'modules', name, 'rules.js'));
-  for (const m of modules) for (const f of ['page.js', 'rules.js']) if (existsSync(join(m.dir, f))) cpSync(join(m.dir, f), join(pub, 'modules', m.name, f));
+  for (const m of modules) for (const f of ['page.js', 'rules.js', 'paper.js']) if (existsSync(join(m.dir, f))) cpSync(join(m.dir, f), join(pub, 'modules', m.name, f));
   for (const dir of [join(LIB, 'core'), ...modules.map((m) => m.dir)]) if (existsSync(join(dir, 'schema'))) for (const f of readdirSync(join(dir, 'schema'))) cpSync(join(dir, 'schema', f), join(out, 'migrations', f));
 
   const ids = (list, kind) => list.map((m, i) => [`${kind}${i}`, m]);

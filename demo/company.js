@@ -163,7 +163,7 @@ export function seed({ today, modules }) {
       [4, 2, '30-day', `${m(-3)}-02`, 'done', 'business as usual', null], [5, 2, '60-day', `${m(-2)}-02`, 'done', 'fix plan', null], [6, 2, 'quarterly', d(19), 'team asked', null, null], [7, 3, '30-day', d(21), 'planned', null, null], [8, 3, '60-day', d(51), 'planned', null, null], ...(on('services') ? [[9, 4, '30-day', d(9), 'internal done', null, null]] : [])]));
     out.push(ins('client_surveys', 'review_id, respondent, date, overall, person_score, company_score, keep, change, scope_changes, wish', [
       [2, 'Pat Doe', dayOf(m(-5), 28), 8, 8, 8, 'Clear emails', 'Earlier weekly report', null, null], [3, 'Pat Doe', d(-2), 9, 10, 9, 'Quick replies', null, 'Two more properties since October', 'Vendor calls'], [5, 'Robin Roe', dayOf(m(-3), 30), 6, 7, 6, 'Good detail', 'Owner statements came late twice', null, null]]));
-    out.push(ins('team_surveys', 'review_id, person_id, date, seat_score, workload, hours_week, extra_tasks, company_score, for_client, share_ok', [[3, 1, d(-12), 8, 'alta', 45, 'Reporte semanal nuevo', 9, 'Una sola persona para preguntar por las facturas atrasadas', 'sí'], [5, 3, dayOf(m(-3), 28), 6, 'alta', 44, null, 7, null, null], [6, 3, d(-1), 7, 'alta', 43, null, 8, 'Que las facturas lleguen antes del día 25', 'sí']]));
+    out.push(ins('team_surveys', 'review_id, person_id, date, seat_score, workload, hours_week, extra_tasks, company_score, for_client, share_ok', [[3, 1, d(-12), 8, 'alta', 45, 'A new weekly report', 9, 'One person to ask about the late bills', 'sí'], [5, 3, dayOf(m(-3), 28), 6, 'alta', 44, null, 7, null, null], [6, 3, d(-1), 7, 'alta', 43, null, 8, 'Bills that arrive before the 25th', 'sí']]));
     out.push(ins('actions', 'client_id, review_id, title, owner, due_date, status', [[1, 3, 'Agree a list of included reports', 'Leo', d(6), 'open'], [2, 5, 'Owner statements out by day 5', 'Carla', d(-11), 'done'], [2, 5, 'Check in with Robin before the review', 'Leo', d(7), 'open']]));
   }
   if (on('pending')) out.push(ins('pendings', 'title, who, detail, advice, due_date, status, answer, why, came_from, important', [
@@ -215,6 +215,7 @@ export function seed({ today, modules }) {
     const months = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [m(i - 5), [line('revenue', 'client:1', 'Harbor Homes', 2600), ...(i > 0 ? [line('revenue', 'client:2', 'Maple Property Group', 3100), line('direct cost', 'person:3', 'Carla Demo', 1650)] : []), line('direct cost', 'person:1', 'Ana Demo', 1200), line('direct cost', 'person:4', 'Leo Demo', 1100), line('expense', 'what:office rent', 'Office rent', 450), line('expense', 'what:software', 'Software', 180), line('expense', 'what:accountant', 'Accountant', 240)]]));
     out.push(ins('plans', 'name, start_month, locked_at, locked_by, body', [[`Plan ${m(-5).slice(0, 4)}`, m(-5), `${m(-5)}-01T14:00:00Z`, 'Olivia', JSON.stringify(months)]]));
     out.push(ins('settings', 'key, value', [['cash_floor_cents', '800000']]));
+    if (on('client-invoices')) out.push(ins('settings', 'key, value', [['ach_name', 'Example Accounting Co'], ['ach_bank', 'Example Bank'], ['ach_routing', '123456780'], ['ach_account', '000000000000'], ['ach_type', 'Checking']]));
   }
   if (on('month-end')) {
     out.push(ins('month_extras', 'id, month, side, who, what, amount_cents, due_date', [[1, m(-1), 'out', 'Leo Demo', 'Bonus for bringing Birch Dental', 15000, dayOf(m(-1), 28)]]));
@@ -239,7 +240,7 @@ export function alegra({ today, modules = [] }) {
     if (modules.includes('portal') && modules.includes('services') && BROUGHT.includes(Number(who[0]))) who = PARTNER;
     n += 1;
     const paid = paidOn && paidOn <= today;
-    invoices.push({ id: String(n), date, dueDate: due, status: paid ? 'closed' : 'open', client: { id: String(who[0]), name: who[1] }, numberTemplate: { id: '1', prefix: 'D-', number: n }, currency: usd, total, totalPaid: paid ? total : 0, balance: paid ? 0 : total, payments: paid ? [{ id: `9${n}`, number: String(n), date: paidOn, amount: String(total), paymentMethod: 'transfer', status: 'open' }] : [] });
+    invoices.push({ id: String(n), date, dueDate: due, status: paid ? 'closed' : 'open', client: { id: String(who[0]), name: who[1], email: 'billing@example.com', address: { address: '12 Example Street', city: 'Austin, TX' } }, numberTemplate: { id: '1', prefix: 'D-', number: n }, currency: usd, total, items: [{ id: '1', name: 'Servicios de contabilidad', price: total, quantity: 1 }], totalPaid: paid ? total : 0, balance: paid ? 0 : total, payments: paid ? [{ id: `9${n}`, number: String(n), date: paidOn, amount: String(total), paymentMethod: 'transfer', status: 'open' }] : [] });
   };
   const bill = (name, date, usdAmount, inPesos = true) => {
     if (date > today) return;

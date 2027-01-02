@@ -37,11 +37,13 @@ export function parseTemplate(name, text) {
   return t;
 }
 
+export const BLANK = '______________________';
 const longDate = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 const clean = (v) => String(v).replace(/[|{}`]/g, ' ').replace(/==|\*\*/g, '').trim();
 /* facts: { 'client.legal_name': ... }. typed: what someone wrote in this document. same: what they wrote in others for the same client or person.
-   Gives each field with its value and where it came from, the text, and the labels of what is still missing. */
-export function fill(template, facts, typed = {}, same = {}) {
+   Gives each field with its value and where it came from, the text, and the labels of what is still missing.
+   open: the blanks the other side fills stay as {{key}}, for signing online, where they write them themselves. */
+export function fill(template, facts, typed = {}, same = {}, open = false) {
   const fields = template.fields.map((f) => {
     if (typed[f.key]) return { ...f, value: typed[f.key], source: 'typed' };
     if (f.key === 'number' && facts.number) return { ...f, value: facts.number, source: 'auto' };
@@ -53,7 +55,7 @@ export function fill(template, facts, typed = {}, same = {}) {
   });
   const by = Object.fromEntries(fields.map((f) => [f.key, f]));
   const lines = (f) => f.value.split('\n').map((x) => clean(x.replace(/^\s*[-*•]\s*/, ''))).filter(Boolean);
-  const blank = (f) => (f.optional ? '' : f.theirs ? '______________________' : `==${f.label}==`);
+  const blank = (f) => (f.optional ? '' : f.theirs ? (open ? `{{${f.key}}}` : BLANK) : `==${f.label}==`);
   const text = template.body
     .replace(/^\|[^|]*\| *\{\{(\w+)\}\} *\|\n/gm, (row, k) => (by[k].optional && !by[k].value ? '' : row)) // an optional line with nothing to say is left out
     .replace(/^\{\{(\w+)\}\}$/gm, (_, k) => (by[k].long && by[k].value ? lines(by[k]).map((x) => `- ${x}`).join('\n') : `{{${k}}}`))
@@ -67,3 +69,27 @@ export function code(name, digits) {
   const letters = (word[0] + word.slice(1).replace(/[AEIOU]/g, '') + word.slice(1)).slice(0, 3).padEnd(3, 'X');
   return `${letters}-${String(1000 + (digits % 9000))}`;
 }
+
+// Signing online. theirs: what the other side still has to write, in the order of the template. A date of theirs may stay empty.
+export const theirs = (done, text) => done.fields.filter((f) => f.theirs && !f.optional && !f.value && text.includes(`{{${f.key}}}`)).map(({ key, label, date, long }) => ({ key, label, date: Boolean(date), long: Boolean(long) }));
+// The text everyone signs: their blanks filled with what they wrote. missing: the labels they left empty and may not.
+export function closeText(text, fields, values = {}) {
+  const missing = [];
+  const kept = {};
+  for (const f of fields) {
+    const v = clean(String(values[f.key] ?? '')).replace(/\s+/g, ' ').slice(0, 300);
+    if (!v && !f.date) missing.push(f.label);
+    kept[f.key] = v;
+    const put = !v ? BLANK : f.date && /^\d{4}-\d{2}-\d{2}$/.test(v) ? longDate(v) : v;
+    text = text.replaceAll(`{{${f.key}}}`, () => put); // as a function: `$&` and `$'` in what they typed stay plain text
+  }
+  return { text, missing, values: kept };
+}
+// The fingerprint of a document: the SHA-256 of its title, number and text. One letter changed gives another.
+export async function digest(...parts) {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(parts.map((p) => p ?? '').join('\n')));
+  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+// 2027-01-04 15:02 UTC: the hour of a step, the same for every reader.
+export const utc = (iso) => (iso ? `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC` : '');
+export const longDay = (iso) => (iso ? longDate(iso.slice(0, 10)) : '');

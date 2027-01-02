@@ -30,7 +30,7 @@ Every item has `external_id` (text, unique in that system), `date` (`YYYY-MM-DD`
 
 | Kind | Also has |
 |---|---|
-| `invoices` | `client: { external_id, name }`, `number`, `due_date`, `status`: draft, sent, paid, void |
+| `invoices` | `client: { external_id, name }`, `number`, `due_date`, `status`: draft, sent, paid, void. For the client's copy, `detail`: `{ lines: [{ what, price, qty, discount, tax }], paid, client: { name, tax_id, email, address } }`, with discount and tax in % |
 | `costs` | `vendor`, `label`, `category`, `due_date`, `status`: open, paid |
 | `payments` | `direction`: in, out; `invoice` or `cost` with the `external_id` it pays; `label`, `account` |
 | `balances` | `account` |

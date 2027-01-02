@@ -18,7 +18,7 @@ async function packet(ctx, _body, id) {
   const surveys = await all('client_surveys', (s) => s.review_id === id);
   const team = await all('team_surveys', (s) => s.review_id === id);
   const actions = await all('actions', (a) => a.client_id === review.client_id);
-  const answers = (entity, row, skip) => ctx.reg.entities[entity].fields.filter(([n]) => !skip.includes(n) && row[n] !== null).map(([n, , label]) => `- ${label}: ${row[n]}`);
+  const answers = (entity, row, skip) => ctx.reg.entities[entity].fields.filter(([n]) => !skip.includes(n) && row[n] !== null).map(([n, , label, o]) => `- ${label}: ${o?.names?.[row[n]] ?? row[n]}`);
   const out = [`Review: ${review.kind}, ${review.due_date}`, `Path by score: ${path(surveys.map((s) => s.overall))}`, ''];
   for (const s of seats) {
     const check = scopeCheck(loads.filter((w) => w.engagement_id === s.id));
@@ -53,15 +53,16 @@ export default {
       ['wish', 'long', "Work they wish wasn't on their plate"]] },
     team_surveys: { one: 'Team survey', read: ['owner', 'member'], write: ['owner', 'member'], fields: [
       ['review_id', 'ref', 'Review', { ref: 'reviews', required: true }], ['person_id', 'ref', 'Person', { ref: 'people', required: true }],
-      ['date', 'date', 'Date'], ['seat_score', 'score', '¿Cómo te sientes en esta cuenta?'],
-      ['workload', 'pick', '¿Cómo está tu carga?', { options: ['muy baja', 'bien', 'alta', 'no es sostenible'] }],
-      ['hours_week', 'num', 'Horas en una semana normal'], ['extra_tasks', 'long', 'Tareas fuera del plan inicial'],
-      ['time_sinks', 'long', '¿Qué te quita más tiempo del que debería?'],
-      ['client_support', 'long', 'Accesos, instrucciones y respuestas del cliente'], 
-      ['for_client', 'long', '¿Qué necesitas del cliente para trabajar mejor?'],
-      ['share_ok', 'pick', '¿Podemos contárselo al cliente?', { options: ['sí', 'no, queda entre nosotros'] }], ['training', 'long', 'Apoyo o entrenamiento que ayudaría'],
-      ['opportunities', 'long', '¿Qué más necesita el cliente?'], ['company_score', 'score', '¿Cómo te apoyamos como empresa?'],
-      ['other', 'long', '¿Algo más?']] },
+      ['date', 'date', 'Date'], ['seat_score', 'score', 'How do you feel on this account?'],
+      // The words kept in the database stay as they were first written; people read the English ones.
+      ['workload', 'pick', 'How is your workload?', { options: ['muy baja', 'bien', 'alta', 'no es sostenible'], names: { 'muy baja': 'very low', bien: 'fine', alta: 'high', 'no es sostenible': 'not sustainable' } }],
+      ['hours_week', 'num', 'Hours in a normal week'], ['extra_tasks', 'long', 'Tasks outside the first plan'],
+      ['time_sinks', 'long', 'What takes more of your time than it should?'],
+      ['client_support', 'long', 'Access, instructions and answers from the client'],
+      ['for_client', 'long', 'What do you need from the client to work better?'],
+      ['share_ok', 'pick', 'May we tell the client?', { options: ['sí', 'no, queda entre nosotros'], names: { sí: 'yes', 'no, queda entre nosotros': 'no, it stays between us' } }], ['training', 'long', 'Support or training that would help'],
+      ['opportunities', 'long', 'What else does the client need?'], ['company_score', 'score', 'How do we support you as a company?'],
+      ['other', 'long', 'Anything else?']] },
     actions: { one: 'Action', read: ALL, write: ALL, fields: [
       ['title', 'text', 'Action', needed], ['client_id', 'ref', 'Client', { ref: 'clients', required: true }],
       ['review_id', 'ref', 'Review', { ref: 'reviews' }], ['owner', 'text', 'Owner'], ['due_date', 'date', 'Due'],

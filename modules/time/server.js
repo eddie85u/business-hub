@@ -296,7 +296,8 @@ async function decide(ctx, act, week, body, comment) {
   let held = act === 'reopen' ? await pass(ctx, person, week, false) : 0;
   /* The state changes only if it is still what was read above, and the days are written after it: a week taken back or returned
      at the same moment never leaves days worked behind that its owner can then change. */
-  if (!(await mark(state, from)).length) throw new ctx.Refused(409, 'That week just changed. Look once more');
+  // It did not change (someone else got there first): the days taken out above go back as they were.
+  if (!(await mark(state, from)).length) { if (act === 'reopen') await pass(ctx, person, week, true); throw new ctx.Refused(409, 'That week just changed. Look once more'); }
   if (act === 'approve') {
     try { held = await pass(ctx, person, week, true); } catch (e) { await mark('sent', 'approved'); throw e; }
   }

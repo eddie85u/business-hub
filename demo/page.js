@@ -32,12 +32,13 @@ const sample = () => {
 };
 const papers = new Map();
 const FILES = { put: async (k, bytes) => { papers.set(k, bytes); }, get: async (k) => ({ body: papers.get(k) ?? sample() }), delete: async (k) => { papers.delete(k); } };
-const env = { FILES, DB: { prepare, batch }, FETCH: alegra({ today, modules: options.modules }), ALEGRA_EMAIL: 'demo', ALEGRA_TOKEN: 'demo' };
+const env = { FILES, DB: { prepare, batch }, FETCH: alegra({ today, modules: options.modules }), ALEGRA_EMAIL: 'demo', ALEGRA_TOKEN: 'demo', SIGN_ADDRESS: 'http://localhost' };
 const call = async (user, path, { method = 'GET', body, headers: more } = {}) => {
   const origin = 'http://localhost';
   const headers = new Headers({ 'Content-Type': 'application/json', Origin: origin, Cookie: `dev_user=${user}`, ...more });
-  return worker.fetch({ url: origin + path, method, headers, json: async () => JSON.parse(body), arrayBuffer: () => new Response(body).arrayBuffer() }, { ...env, DEV_LOGIN: user });
+  return worker.fetch({ url: origin + path, method, headers, json: async () => JSON.parse(body), formData: async () => { const f = new FormData(); new URLSearchParams(body).forEach((v, k) => f.append(k, v)); return f; }, arrayBuffer: () => new Response(body).arrayBuffer() }, { ...env, DEV_LOGIN: user });
 };
+const web = window.fetch.bind(window);
 window.fetch = async (path, init) => { const res = await call(as, path, init); if ((init?.method ?? 'GET') !== 'GET') keep(); return res; };
 // A link to a file has no address to open here: take it from the server in this page.
 document.addEventListener('click', async (e) => {
@@ -46,6 +47,44 @@ document.addEventListener('click', async (e) => {
   e.preventDefault();
   const res = await call(as, a.getAttribute('href'));
   if (res.ok) window.open(URL.createObjectURL(new Blob([await res.arrayBuffer()], { type: 'application/pdf' })), '_blank');
+});
+// A signing link has no address to open here either, and no email leaves a demo: the button that would open the email shows the signer's page instead, over this one.
+const signer = async (path, init) => {
+  let res = await call(as, path, init);
+  if (init) keep();
+  if (res.status === 303) res = await call(as, path = res.headers.get('Location'));
+  let page = await res.text();
+  for (const [tag, file] of page.matchAll(/<link rel="stylesheet" href="(\/s\/[\w.]+)">/g)) page = page.replace(tag, () => `<style>${css[file]}</style>`);
+  page = page.replaceAll('"/s/mark.svg"', '"theme/mark.svg"').replace(/<script src="\/s\/sign\.js" defer><\/script>/, () => `<script>addEventListener('DOMContentLoaded', () => { ${css.js} });</script>`);
+  let box = document.querySelector('#demo-signer');
+  if (!box) {
+    box = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'demo-signer', innerHTML: '<p>Demo: this is what the signer sees when they open their link. No email was sent. <button type="button">Back to the hub</button></p><iframe title="The signer\'s page"></iframe>' }));
+    box.style.cssText = 'position:fixed;inset:0;z-index:1000;background:#fff;display:flex;flex-direction:column';
+    box.firstChild.style.cssText = 'margin:0;max-width:none;padding:8px 16px;background:#1f3d33;color:#fff;font:14px system-ui';
+    box.querySelector('button').style.cssText = 'margin-left:12px;color:#1f3d33;background:#fff';
+    box.lastChild.style.cssText = 'flex:1;border:0;width:100%';
+    box.querySelector('button').onclick = () => { box.remove(); location.reload(); };
+  }
+  const frame = box.lastChild;
+  frame.onload = () => {
+    const doc = frame.contentDocument;
+    doc.addEventListener('submit', (e) => { e.preventDefault(); signer(path, { method: 'POST', body: new URLSearchParams(new FormData(e.target)).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }); });
+    doc.addEventListener('click', (e) => { const a = e.target.closest?.('a[href^="/s/"]'); if (a) { e.preventDefault(); signer(a.getAttribute('href')); } });
+  };
+  frame.srcdoc = page;
+};
+const css = {};
+document.addEventListener('click', async (e) => {
+  const a = e.target.closest?.('a[href^="https://mail.google.com/"]');
+  const path = a && new URL(a.href).searchParams.get('body')?.match(/http:\/\/localhost(\/s\/[\w-]+)/)?.[1];
+  if (!path) return;
+  e.preventDefault();
+  css['/s/theme.css'] ??= (await (await web('theme/theme.css')).text()).replaceAll('url(fonts/', 'url(theme/fonts/');
+  css['/s/base.css'] ??= await (await web('core/base.css')).text();
+  css['/s/sign.css'] ??= await (await call(as, '/s/sign.css')).text();
+  css.js ??= await (await call(as, '/s/sign.js')).text();
+  document.querySelector('dialog[open]')?.close();
+  signer(path);
 });
 // The first visit reads the invented billing system with the real connector, as the live hub does every day.
 if (isNew && options.modules.includes('financials')) {

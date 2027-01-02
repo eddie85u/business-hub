@@ -10,7 +10,7 @@ const clerk = { fee_cents: 240000, start_date: '2026-11-23', term_months: 12, no
 const controller = { fee_cents: 620000, start_date: '2026-12-14', term_months: 12, notice_days: 60 };
 
 test('each module works without the ones it does not need', async () => {
-  for (const modules of [['home'], ['home', 'financials'], ['home', 'services'], ['home', 'pending'], ['crm'], ['financials'], ['guides'], ['crm', 'financials'], ['services'], ['services', 'reviews'], ['services', 'month-end'], ['services', 'time'], ['services', 'workload', 'crm'], ['documents'], ['files'], ['crm', 'files'], ['services', 'portal'], ['services', 'portal', 'files'], ['hiring'], ['crm', 'documents'], ['hiring', 'documents'], ['ai'], ['services', 'ai']]) {
+  for (const modules of [['home'], ['home', 'financials'], ['home', 'services'], ['home', 'pending'], ['crm'], ['financials'], ['guides'], ['financials', 'client-invoices'], ['crm', 'financials'], ['services'], ['services', 'reviews'], ['services', 'month-end'], ['services', 'time'], ['services', 'workload', 'crm'], ['documents'], ['files'], ['crm', 'files'], ['services', 'portal'], ['services', 'portal', 'files'], ['hiring'], ['crm', 'documents'], ['hiring', 'documents'], ['ai'], ['services', 'ai']]) {
     const { call } = await hub({ modules });
     for (const who of ['owner@x.co', 'lead@x.co', 'ana@x.co']) {
       const r = await call(who, 'GET', '/api/all');

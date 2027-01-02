@@ -1,14 +1,11 @@
 import { DatabaseSync } from 'node:sqlite';
-import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { SignJWT, exportJWK, generateKeyPair } from 'jose';
-import { writeFileSync, mkdirSync } from 'node:fs';
-import { existsSync } from 'node:fs';
 import { build } from '../build.mjs';
 
-export const ALL = ['home', 'financials', 'crm', 'services', 'month-end', 'time', 'workload', 'reviews', 'documents', 'files', 'portal', 'hiring', 'guides', 'pending', 'ai'];
+export const ALL = ['home', 'financials', 'crm', 'services', 'client-invoices', 'month-end', 'time', 'workload', 'reviews', 'documents', 'files', 'portal', 'hiring', 'guides', 'pending', 'ai'];
 // Builds a hub with these modules, the way a real one is built, and loads its server and tables.
 const made = new Map();
 async function built(modules, settings) {
@@ -17,6 +14,7 @@ async function built(modules, settings) {
     // Inside the repo, so the server finds jose.
     mkdirSync('dist/test', { recursive: true });
     const dir = mkdtempSync(join('dist/test', 'hub-'));
+    process.on('exit', () => rmSync(dir, { recursive: true, force: true })); // each run cleans up what it built
     writeFileSync(join(dir, 'hub.config.js'), `export default ${JSON.stringify({ title: 'Test', modules, connectors: modules.includes('financials') ? ['alegra'] : [], settings })};`);
     await build(join(dir, 'hub.config.js'), dir);
     const tables = readdirSync(join(dir, 'migrations')).sort().map((f) => readFileSync(join(dir, 'migrations', f), 'utf8')).join('\n');

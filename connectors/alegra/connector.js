@@ -21,6 +21,13 @@ const cancelled = (i) => i.status === 'closed' && num(i.total) > 0 && i.totalPai
 // Alegra leaves the currency out when it is the company's own.
 const money = (doc, local) => (doc.currency?.code && doc.currency.code !== local ? { currency: doc.currency.code, local: { currency: local, per: num(doc.currency.exchangeRate) } } : { currency: local });
 const paymentsOf = (doc, field, id, direction, extra) => (doc.payments ?? []).map((p) => ({ external_id: `payment:${p.id}:${field}:${id}`, direction, date: p.date, amount: num(p.amount), [field]: id, label: p.number ? `Payment ${p.number}` : 'Payment', void: p.status === 'void', ...extra }));
+// What the client's copy of an invoice needs besides the total (modules/client-invoices). Only read when Alegra sends the lines.
+const text = (...parts) => parts.map((p) => String(p ?? '').trim()).filter((p, i, a) => p && a.indexOf(p) === i).join(', ');
+const detail = (i) => (i.items?.length ? {
+  lines: i.items.map((l) => ({ what: text(l.name, l.description), price: num(l.price), qty: num(l.quantity ?? 1), discount: num(l.discount), tax: [l.tax ?? []].flat().reduce((s, t) => s + num(t.percentage), 0) })),
+  paid: num(i.totalPaid),
+  client: { name: i.client?.name ?? '', tax_id: String(i.client?.identification ?? ''), email: i.client?.email ?? '', address: text(i.client?.address?.address, i.client?.address?.city, i.client?.address?.department, i.client?.address?.zipCode, i.client?.address?.country) },
+} : undefined);
 // A document with several categories becomes one cost for each, sharing its total (taxes included) in proportion.
 function parts(total, categories) {
   const list = (categories ?? []).filter((c) => num(c.total ?? c.price) > 0);
@@ -35,7 +42,7 @@ export const translate = {
     for (const i of list) {
       const cash = money(i, local);
       const t = i.numberTemplate ?? {};
-      out.invoices.push({ external_id: `invoice:${i.id}`, number: t.fullNumber ?? (`${t.prefix ?? ''}${t.number ?? ''}` || null), client: { external_id: `contact:${i.client?.id}`, name: i.client?.name }, date: i.date, due_date: i.dueDate, status: cancelled(i) ? 'void' : STATUS[i.status] ?? 'sent', amount: num(i.total), ...cash });
+      out.invoices.push({ external_id: `invoice:${i.id}`, number: t.fullNumber ?? (`${t.prefix ?? ''}${t.number ?? ''}` || null), client: { external_id: `contact:${i.client?.id}`, name: i.client?.name }, date: i.date, due_date: i.dueDate, status: cancelled(i) ? 'void' : STATUS[i.status] ?? 'sent', amount: num(i.total), ...cash, detail: detail(i) });
       out.payments.push(...paymentsOf(i, 'invoice', `invoice:${i.id}`, 'in', cash));
     }
     return out;

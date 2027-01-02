@@ -213,7 +213,10 @@ function looks(clients, flow) {
   const money = m ? alerts({ month: m, d: D(), today, linesFor, fmt: short, week: day, share: pct }).filter((a) => a.tone !== 'good' && !(a.id === 'late' && late)) : [];
   const low = flow?.known && isLow(flow.low, true) ? flow.weeks.indexOf(flow.low) : -1;
   const item = (cls, kind, title, why, act) => ({ cls, kind, title, why, act });
+  // A reading that stopped: the numbers on this page are older than they look.
+  const stale = (S.connectors ?? []).filter((c) => c.ready && c.finished_at && !c.running && Date.now() - Date.parse(c.finished_at) > 36 * 3600000);
   const list = [
+    ...stale.map((c) => item('bad', 'Not reading', `${c.title}: last read ${day(c.finished_at.slice(0, 10))}`, c.message || 'The daily reading stopped. Open Setup to see why', go('setup'))),
     ...money.filter((a) => a.tone === 'bad').map((a) => item('bad', 'Act now', a.text, a.why, a.id === 'low' && low >= 0 ? () => showWeek(low) : go(`financials/${a.go}`))),
     ...clients.filter((c) => c.tone === 'bad').map((c) => item('bad', 'Client at risk', c.c.name, c.why, go(`clients/${c.c.id}`))),
     ...empty(D(), today).map((s) => item('warn', 'No one assigned', `${get('clients', s.client_id)?.name}: ${s.role}`, s.start_date > today ? `The seat starts ${day(s.start_date)}` : 'The seat is open now', go(`clients/${s.client_id}`))),
@@ -240,6 +243,12 @@ function clientsPanel(list) {
   return panel('hm-clients', 'Clients', more('clients', 'Clients'), h('p', { class: 'hm-big' }, count(list.length, 'client')), h('div', { class: 'hm-squares', 'aria-hidden': 'true' }, [...watch, ...of('good')].map((c) => h('i', { class: c.tone, title: c.c.name }))),
     h('p', {}, [['good', 'good'], ['warn', 'to watch'], ['bad', 'at risk']].map(([t, text]) => of(t).length > 0 && `${of(t).length} ${text}`).filter(Boolean).join(', '), '.'),
     watch.length > 0 && h('ul', {}, watch.slice(0, 2).map((c) => h('li', {}, h('a', { href: `#clients/${c.c.id}` }, c.c.name), h('small', {}, c.why)))));
+}
+// Every client with its signals, the worst first. It took the place of the small Clients card: one block for the clients, not two.
+function eachClient(list, lines) {
+  const n = (t) => list.filter((c) => c.tone === t).length;
+  return panel('hm-health', 'How each client is doing', more('clients', 'Clients'),
+    h('p', { class: 'muted' }, `${count(list.length, 'client')}: ${[['good', 'good'], ['warn', 'to watch'], ['bad', 'at risk']].filter(([t]) => n(t) > 0).map(([t, text]) => `${n(t)} ${text}`).join(', ')}.`), lines);
 }
 function peoplePanel() {
   const on = (r) => r.start_date <= today && (!r.end_date || r.end_date >= today);
@@ -288,6 +297,8 @@ function parts(list, flow) {
   const clients = health();
   // What to do comes first, right under the headline: Next up and the owners' list, as they were on Today.
   const [next] = slot('nextUp');
+  // What Today had under its lists comes along (slot `todayMore`): the owners have no Today.
+  const [t = {}] = slot('todayMore');
   return [
     ['next', 'Next up', next && h('div', { class: 'panel hm-do' }, next)],
     ...slot('today').map(([id, name, view]) => [id, name, h('div', { class: 'panel hm-do' }, view)]),
@@ -295,10 +306,14 @@ function parts(list, flow) {
     ['look', 'What needs a look', looks(clients, flow)],
     ['cash', 'Cash, next 8 weeks', flow && cashPanel(flow)],
     ['month', 'This month so far', has('payments') && monthPanel()],
-    ['clients', 'Clients', clients.length > 0 && clientsPanel(clients)],
     ['people', 'People and seats', rows('engagements').length > 0 && peoplePanel()],
     ['deals', 'Open deals', has('deals') && dealsPanel()],
-  ].map(([id, name, view]) => ({ id, name, view })).filter((b) => b.view);
+    ['short', 'The last month in short', t.month ?? [], true],
+    ['numbers', 'Numbers', t.numbers ?? [], true],
+    ['missing', 'What to add next', t.missing],
+    ['clients', 'How each client is doing', clients.length > 0 && (t.clients?.length ? eachClient(clients, t.clients) : clientsPanel(clients))],
+    ['dates', 'Seats and dates', t.dates?.length > 0 && h('div', { class: 'panel hm-do' }, t.dates)],
+  ].map(([id, name, view, tiles]) => ({ id, name, view, tiles })).filter((b) => (Array.isArray(b.view) ? b.view.length : b.view));
 }
 const eight = () => has('balances') && weeksAhead(X());
 function homePage() {

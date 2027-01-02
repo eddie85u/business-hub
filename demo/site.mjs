@@ -11,7 +11,7 @@ const links = (all, starter, choose) => [['About', '../'], ['Everything', all], 
 rmSync(out, { recursive: true, force: true });
 await buildLanding(out);
 // Both demos live on one address, so each keeps its changes under its own name in the browser.
-await buildDemo('examples/everything/hub.config.js', join(out, 'demo'), { demo: { version: 'everything-8', head: head('demo'), links: links(null, '../starter/', '../choose/') } });
-await buildDemo('examples/starter/hub.config.js', join(out, 'starter'), { demo: { version: 'starter-4', head: head('starter'), links: links('../demo/', null, '../choose/') } });
+await buildDemo('examples/everything/hub.config.js', join(out, 'demo'), { demo: { version: 'everything-9', head: head('demo'), links: links(null, '../starter/', '../choose/') } });
+await buildDemo('examples/starter/hub.config.js', join(out, 'starter'), { demo: { version: 'starter-5', head: head('starter'), links: links('../demo/', null, '../choose/') } });
 await buildChoose(join(out, 'choose'), { picked: ['financials', 'crm'], head: head('choose') });
 console.log(`Site ready in ${out}`);

@@ -4,7 +4,7 @@
    - What a person may see comes from the same place as in the hub (core/server/records.js). Then each tool names its fields one by one.
    - A client nobody approved is left out whole: never its name, and never an amount of it inside a total.
    - Anything missing or odd is a refusal. Each read is written to the log before its answer leaves. */
-import { addDays } from '../../core/dates.js';
+import { addDays, dayIn } from '../../core/dates.js';
 import { isLocal, signedInEmail } from '../../core/server/login.js';
 import { Refused, context, registry } from '../../core/server/records.js';
 import base from '../../core/server/base.js';
@@ -152,6 +152,7 @@ If an answer carries a "note", pass it on.`;
 /* modules: the ones this business turned on; only their records and roles are used, never their addresses. settings: its starting values. */
 export function createAi({ title, modules, settings = {} }) {
   const reg = registry([base, ...modules]);
+  reg.config = settings;
   reg.settings = modules.flatMap((m) => m.settings ?? []).map(([key, type, label, o]) => [key, type, label, { ...o, default: settings[key] ?? o.default }]);
   const tools = (ctx) => TOOLS.filter((t) => t.needs.every((e) => ctx.canRead(e)));
   const hub = { title, tools };
@@ -167,7 +168,7 @@ export function createAi({ title, modules, settings = {} }) {
   }
 
   async function callTool(env, user, name, given, app) {
-    const day = new Date().toISOString().slice(0, 10);
+    const day = dayIn(reg.config?.timezone);
     const used = { rows: 0 };
     const ctx = context(reg, { DB: readOnly(env.DB, used) }, user);
     const t = tools(ctx).find((x) => x.name === name);

@@ -223,7 +223,7 @@ dl.panel { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .hours-bar { position: relative; display: flex; height: 14px; background: var(--surface); border-radius: 4px; } .hours-bar i { height: 100%; } .hours-bar .good { background: var(--rev); } .hours-bar .sent { background: var(--blue); } .hours-bar em { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--ink); }
 .mh-nums { text-align: right; white-space: nowrap; }
 .clock-dock { position: fixed; right: 16px; bottom: 16px; z-index: 3; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 32px); background: var(--card); border: 1px solid var(--border); border-left: 6px solid var(--rev); border-radius: 12px; box-shadow: 0 6px 16px var(--shade); padding: 8px 8px 8px 14px; }
-.clock-dock[hidden] { display: none; } body:has(.clock-dock:not([hidden])) #toast { bottom: 96px; } .clock-dock a { color: var(--ink); text-decoration: none; min-width: 0; } .clock-dock b, .clock-dock small { display: block; } .clock-dock b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .clock-dock .clock-count { font-size: 22px; } .clock-dock .more { color: var(--accent); }
+.clock-dock[hidden] { display: none; } body:has(.clock-dock:not([hidden], .idle)) #toast { bottom: 96px; } .clock-dock a { color: var(--ink); text-decoration: none; min-width: 0; } .clock-dock b, .clock-dock small { display: block; } .clock-dock b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .clock-dock .clock-count { font-size: 22px; } .clock-dock .more { color: var(--accent); }
 @media (max-width: 1000px) {
   .clock-cols { grid-template-columns: 1fr; gap: 32px; }
   .weeks > li { grid-template-columns: 1fr 150px; } .answers > li { grid-template-columns: 1fr; } .wk-total, .weeks .me-status, .weeks .buttons, .weeks .more { grid-column: 1 / -1; justify-content: flex-start; } .wk-total small { display: inline; }
@@ -265,7 +265,8 @@ dialog:has(> * > .foot) { padding-bottom: 0; }
 .foot { position: sticky; bottom: 0; justify-content: flex-end; margin-top: 16px; padding: 12px 0 20px; background: var(--canvas); border-top: 1px solid var(--border); }
 .foot .danger { margin-right: auto; }
 main.busy { opacity: .55; }
-.menu-list section { margin: 0 0 16px; } .menu-list h3 { margin: 0 0 6px; font-size: 14px; color: var(--muted); }
+/* The name of a subject is the head of its pages: ink and semibold, with a thin line above. The same at the side, in the Menu and in Customize. */
+.menu-list section { margin: 0 0 16px; } .menu-list h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; color: var(--ink); } .menu-list section + section { border-top: 1px solid var(--border); padding-top: 14px; }
 .menu-list div { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .menu-list a { display: flex; align-items: center; min-height: 48px; padding: 8px 14px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; color: var(--ink); text-decoration: none; }
 .menu-list a[aria-current] { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); font-weight: 600; }
@@ -434,7 +435,7 @@ td.end { padding-top: 6px; padding-bottom: 6px; }
 
 /* The pages by subject. In the row a thin line parts the subjects; in Customize each one is named, since a page stays in its own. */
 .nav-group { flex: none; align-self: center; width: 1px; height: 20px; margin: 0 6px; background: var(--border); font-size: 0; overflow: hidden; user-select: none; }
-.editing .nav-group { width: auto; height: auto; margin: 0 2px 0 10px; background: none; font-size: 13px; color: var(--muted); } .nav-group:first-child { display: none; } .editing .nav-group:first-child { display: block; margin-left: 0; }
+.editing .nav-group { width: auto; height: auto; margin: 0 2px 0 10px; background: none; font-size: 16px; font-weight: 600; color: var(--ink); } .nav-group:first-child { display: none; } .editing .nav-group:first-child { display: block; margin-left: 0; }
 /* From 1320 px, for someone with five pages or more: the name on top, every page at the left by subject, the person and Customize at the foot.
    The page beside it is never narrower than the 1100 px the wide layouts were made for. */
 @media screen and (min-width: 1320px) {
@@ -446,7 +447,9 @@ td.end { padding-top: 6px; padding-bottom: 6px; }
   .side #nav { flex-direction: column; gap: 2px; overflow: visible; mask-image: none; }
   .side #nav a { display: flex; align-items: center; min-height: 32px; padding: 4px 12px; border: 0; border-radius: 8px; white-space: normal; }
   .side #nav a:hover { background: var(--hover); } .side #nav a[aria-current] { background: var(--surface); box-shadow: inset 3px 0 0 var(--accent); }
-  .side .nav-group, .side.editing .nav-group { width: auto; height: auto; align-self: stretch; margin: 0; padding: 14px 12px 4px; background: none; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .side .nav-group, .side.editing .nav-group { width: auto; height: auto; align-self: stretch; margin: 6px 0 0; padding: 8px 12px 0; border-top: 1px solid var(--border); background: none; font-size: 16px; font-weight: 600; color: var(--ink); overflow: visible; }
+  /* Its pages sit a step in, so the open one still stands out under the title. */
+  .side #nav a[data-g]:not([data-g=""]), .side .edit-tab[data-g]:not([data-g=""]) a { padding-left: 24px; }
   .side .nav-group:first-child { display: block; }
   .side #menu { display: none; }
   .side #who { grid-column: 1 / -1; grid-row: 3; margin: 0; padding: 10px 16px 0; border-top: 1px solid var(--border); flex-wrap: wrap; justify-content: flex-start; text-align: left; } .side #who > span { flex: 1 1 100%; }
@@ -455,3 +458,138 @@ td.end { padding-top: 6px; padding-bottom: 6px; }
   .side .edit-panel { border-top: 0; border-bottom: 1px solid var(--border); background: var(--card); max-width: none; padding: 10px 24px; }
 }
 @media screen and (min-width: 1320px) and (pointer: coarse) { .side #nav a { min-height: 40px; } }
+
+/* ---------- batch 2, 2026-12-20: wide screens, tiles, short tables, clients on a phone, Start timer ---------- */
+/* Over 2000 px the page grows to 1920. Lines of text keep their 75 characters. */
+@media (min-width: 2000px) { .top, .navrow, main, .edit-panel { max-width: 1920px; } }
+/* Number tiles of blocks that are neighbours share one grid: 4 + 4 at 1440, one row on a wide monitor. */
+.tiles > .stats { margin: 0; } .b-today > .tiles { margin-bottom: 32px; }
+.stats-more { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 4px 0 0; max-width: none; }
+@media (min-width: 1100px) { .tiles > .stats { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); } }
+@media (min-width: 2000px) { .tiles > .stats { grid-template-columns: repeat(var(--wide), minmax(0, 1fr)); } }
+/* A short table keeps a name near its status. Two short ones share the row from 1200 px. */
+.short { max-width: 960px; }
+.twin { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 32px; align-items: start; } .twin > * { min-width: 0; } .twin > .means { order: -1; }
+@media (min-width: 1200px) { .twin { grid-template-columns: repeat(2, minmax(0, 1fr)); } .twin > :only-child { grid-column: 1 / -1; } .twin > .means { order: 0; } .twin > .means > summary { padding-top: 0; } }
+/* Home: what Today had under its lists. */
+.b-home .stats, .b-home .nudge { margin: 0; } .hm-do .timeline { border: 0; padding: 0; } .hm-health > p { font-size: 14px; margin: 0 0 12px; } .hm-health .health:last-child { margin-bottom: 0; }
+@media (min-width: 700px) { .b-home > .tiles, .b-home > [data-b=missing], .b-home > [data-b=clients], .b-home > [data-b=dates] { grid-column: 1 / -1; } }
+@media (min-width: 1100px) {
+  .hm-set .b-home > .tiles, .hm-set .b-home > [data-b=missing], .hm-set .b-home > [data-b=clients], .hm-set .b-home > [data-b=dates] { grid-column: 1 / -1; }
+  .hm-set .b-home > [data-b=people] { grid-area: 4 / 2; } .hm-set .b-home > [data-b=deals] { grid-area: 5 / 1 / 6 / -1; }
+}
+@media (min-width: 2000px) { .hm-set .b-home { grid-template-columns: minmax(0, 1fr) 480px; } }
+/* Phone: a client's signals are one line each, the label at the left and the value at the right. Each line is 34 px, and 40 to the finger. */
+@media (max-width: 700px) {
+  .signals { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .signal { position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-height: 34px; padding: 5px 12px; }
+  .signal span { flex: none; font-size: 14px; } .signal b { min-width: 0; text-align: right; overflow-wrap: anywhere; } .signal::after { content: ''; position: absolute; inset: -3px 0; }
+  .client-more { margin-top: 4px; } .client-more > summary { min-height: 40px; } .client .head { margin-bottom: 4px; }
+}
+/* Start timer: in the header, at the foot of the list of pages, and on a phone in the corner where Stop will be. */
+.start-timer { display: inline-flex; align-items: center; gap: 8px; flex: none; border-color: var(--accent); color: var(--ink); font-weight: 600; white-space: nowrap; } .start-timer[hidden] { display: none; }
+.play { width: 0; height: 0; border-style: solid; border-width: 6px 0 6px 10px; border-color: transparent transparent transparent var(--rev); }
+.clock-dock.idle { display: none; padding: 0; border: 0; background: none; box-shadow: none; }
+.clock-dock.idle .start-timer { min-height: 48px; padding: 8px 18px; border-radius: 12px; box-shadow: 0 6px 16px var(--shade); }
+.start-pick .seats { grid-template-columns: minmax(0, 1fr); margin: 16px 0 8px; } .seat.last { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); } .seat.last span { color: var(--ink); font-weight: 600; }
+@media (max-width: 700px) { #who .start-timer { display: none; } .clock-dock.idle:not([hidden]) { display: flex; } .editing .clock-dock.idle { display: none; } body:has(.clock-dock.idle:not([hidden])) #toast { bottom: 80px; } }
+@media screen and (min-width: 1320px) { .side #who .start-timer { flex: 1 1 100%; justify-content: center; min-height: 40px; margin-bottom: 2px; } }
+/* The client invoice as a sheet of paper (modules/client-invoices/paper.js). Everything lives under .bill; sizes in px so the screen and the
+   print match (Letter is 816px wide; 11.5px is about 8.6pt, the smallest text here). No white text on dark fills:
+   the sheet must still read on a printer with backgrounds off. */
+.bill { --bill-pad-x: clamp(20px, 7vw, 68px); --bill-pad-y: clamp(24px, 6vw, 58px);
+  box-sizing: border-box; display: flex; flex-direction: column; max-width: 816px; margin: 0 auto; padding: var(--bill-pad-y) var(--bill-pad-x);
+  background: #fff; border: 1px solid var(--border); box-shadow: var(--lift); color: var(--ink);
+  font: 400 13.5px/1.5 var(--font); font-variant-numeric: tabular-nums; overflow-wrap: break-word; text-align: left; }
+.bill p { margin: 0; max-width: none; }
+.bill b { font-weight: 600; }
+.bill .bill-pre { white-space: pre-line; }
+.bill .bill-label { font-size: 11.5px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.bill .num { text-align: right; white-space: nowrap; }
+
+/* who sends it, and the word that says what this is */
+.bill .bill-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+.bill .bill-brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 600; letter-spacing: -.005em; line-height: 1.2; }
+.bill .bill-brand img { width: 30px; height: 30px; flex: none; }
+.bill .bill-small { margin-top: 10px; font-size: 11.5px; line-height: 1.55; color: var(--muted); }
+.bill .bill-title { text-align: right; flex: none; }
+.bill .bill-word { font: 400 44px/1 var(--title); letter-spacing: -.01em; }
+.bill .bill-no { margin-top: 6px; font-size: 15px; font-weight: 600; }
+
+/* the glance: who pays, the dates, how much */
+.bill .bill-glance { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1.15fr); gap: 28px; align-items: stretch;
+  margin-top: 20px; padding-top: 16px; border-top: 2px solid var(--ink); }
+.bill .bill-who { font-size: 15px; font-weight: 600; line-height: 1.35; margin-bottom: 2px; }
+.bill .bill-facts { display: grid; gap: 10px; align-content: start; }
+.bill .bill-fact { display: grid; gap: 1px; min-width: 0; align-content: start; }
+.bill .bill-fact span { font-size: 11.5px; color: var(--muted); }
+.bill .bill-fact b { font-size: 13.5px; }
+.bill .bill-fact.is-late b { color: var(--bad-ink); }
+.bill .bill-due { padding: 14px 16px 15px; background: var(--canvas); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 4px;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.bill .bill-amount { font: 400 34px/1.05 var(--title); white-space: nowrap; }
+.bill .bill-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; font-size: 13.5px; font-weight: 600; }
+.bill .bill-tag { font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 1px 7px; border: 1.5px solid currentColor; border-radius: 3px; }
+.bill .is-late.bill-due { border-left-color: var(--bad-ink); } .bill .is-late .bill-tag { color: var(--bad-ink); }
+.bill .is-paid.bill-due { border-left-color: var(--rev); } .bill .is-paid .bill-tag { color: var(--rev); } .bill .is-paid .bill-state { font-weight: 400; color: var(--muted); }
+
+/* the lines: base.css styles every table as a card, so each of those is undone here */
+.bill .bill-lines { display: table; width: 100%; min-width: 0; margin: 24px 0 0; background: none; border: 0; border-radius: 0; border-collapse: collapse; border-spacing: 0; table-layout: auto; }
+.bill .bill-lines th, .bill .bill-lines td { padding: 6px 0 6px 20px; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; vertical-align: top; text-align: left; white-space: normal; font-size: 13.5px; color: var(--ink); }
+.bill .bill-lines th:first-child, .bill .bill-lines td:first-child { padding-left: 0; }
+.bill .bill-lines th { padding-top: 0; padding-bottom: 7px; border-bottom: 1px solid var(--ink); font-size: 11.5px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.bill .bill-lines .num { text-align: right; white-space: nowrap; }
+.bill .bill-lines .bill-what { white-space: pre-line; overflow-wrap: anywhere; }
+.bill .bill-lines tbody tr:last-child > * { border-bottom: 1px solid var(--border); }
+.bill .bill-calc { display: none; }
+
+.bill .bill-totals { align-self: flex-end; width: min(100%, 290px); margin-top: 12px; }
+.bill .bill-sum { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; }
+.bill .bill-sum span:first-child { color: var(--muted); } .bill .bill-sum span:last-child { white-space: nowrap; }
+.bill .bill-sum.is-total, .bill .bill-sum.is-balance { margin-top: 6px; padding-top: 9px; border-top: 1px solid var(--ink); font-size: 15px; font-weight: 600; }
+.bill .bill-sum.is-total span:first-child, .bill .bill-sum.is-balance span:first-child { color: var(--ink); }
+.bill .bill-sum.is-total + .bill-sum { margin-top: 2px; }
+
+/* how to pay */
+.bill .bill-pay { margin-top: 24px; padding: 16px 20px 14px; border: 1px solid var(--border); border-radius: 6px; break-inside: avoid; }
+.bill .bill-pay-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 20px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.bill .bill-pay-title { font: 400 24px/1.1 var(--title); }
+.bill .bill-ref { display: flex; align-items: baseline; gap: 8px; } .bill .bill-ref span { font-size: 11.5px; color: var(--muted); } .bill .bill-ref b { font-size: 15px; }
+.bill .bill-pay-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr); gap: 10px 24px; margin-top: 12px; align-items: start; }
+.bill .bill-fact.is-key b { font-size: 16px; letter-spacing: .04em; }
+.bill .bill-pay-note { margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+
+/* small print, held to the foot of the sheet */
+.bill .bill-foot { margin-top: auto; padding-top: 18px; break-inside: avoid; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
+.bill .bill-foot::before { content: ''; display: block; border-top: 1px solid var(--border); } .bill .bill-foot-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px 32px; margin-top: 8px; }
+.bill .bill-note { white-space: pre-line; }
+.bill .bill-sign { flex: none; margin-left: auto; font-weight: 600; }
+
+@media screen and (max-width: 640px) {
+  .bill { font-size: 15px; }
+  .bill .bill-head { flex-direction: column; gap: 20px; } .bill .bill-title { text-align: left; display: flex; align-items: baseline; gap: 12px; } .bill .bill-word { font-size: 38px; } .bill .bill-no { margin: 0; font-size: 16px; }
+  .bill .bill-small, .bill .bill-label, .bill .bill-fact span, .bill .bill-ref span, .bill .bill-foot, .bill .bill-lines th, .bill .bill-tag { font-size: 13px; }
+  .bill .bill-glance { grid-template-columns: minmax(0, 1fr); gap: 20px; margin-top: 22px; padding-top: 20px; } .bill .bill-due { order: -1; }
+  .bill .bill-facts { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); } .bill .bill-fact b, .bill .bill-state { font-size: 15px; }
+  .bill .bill-lines th, .bill .bill-lines td { font-size: 15px; padding-left: 12px; } .bill .bill-lines th { font-size: 13px; }
+  .bill .bill-wide { display: none; } .bill .bill-calc { display: block; font-size: 13px; color: var(--muted); }
+  .bill .bill-totals { width: 100%; } .bill .bill-foot-row { flex-direction: column; } .bill .bill-sign { margin-left: 0; } .bill .bill-pay { padding: 16px; } .bill .bill-pay-grid { grid-template-columns: minmax(0, 1fr); } .bill .bill-pay-note { font-size: 13px; }
+}
+
+/* Print: a page of its own with no page margin, so Chrome has nowhere to put its header and footer. The sheet's own
+   padding is the margin, and box-decoration-break repeats it at the top and bottom of every page it runs onto. */
+@page bill { size: letter; margin: 0; }
+@media print {
+  .bill { page: bill; --bill-pad-x: 0.72in; --bill-pad-y: 0.5in; max-width: none; width: auto; min-height: 11in; margin: 0; border: 0; box-shadow: none; font-size: 13.5px;
+    -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .bill .bill-lines thead { display: table-header-group; }
+  .bill .bill-lines tr, .bill .bill-totals, .bill .bill-glance, .bill .bill-head { break-inside: avoid; }
+  .bill .bill-lines { break-after: avoid; } .bill .bill-foot { break-before: avoid; } .bill .bill-pay-head { break-after: avoid; }
+}
+
+/* documents signed online: the typed signature, the certificate after it, and where the signing stands */
+.sign-line.signed { display: flex; align-items: flex-end; height: auto; min-height: 44px; padding: 0 2px 4px; } .signature { font: italic 400 28px/1.1 var(--title); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.cert { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--border); font-size: 14px; break-before: page; } .cert h3 { margin: 0 0 8px; font: 400 22px/1.2 var(--title); } .cert-party { margin-top: 16px; break-inside: avoid; } .cert .muted { margin-top: 16px; font-size: 13px; }
+.cert .mono, .paper .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; overflow-wrap: anywhere; }
+.sign-track { margin: 12px 0 16px; } .sign-track ol { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; } .sign-track li { border-left: 2px solid var(--border); padding-left: 12px; overflow-wrap: anywhere; } .sign-track li div { margin-top: 2px; font-size: 14px; color: var(--muted); }
+@media print { .cert { font-size: 8.5pt; margin-top: 0; border-top: 0; } .cert h3 { font-size: 14pt; } .signature { font-size: 18pt; } }

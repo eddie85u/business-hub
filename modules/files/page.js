@@ -1,6 +1,6 @@
 // Signed files, on the card of each client. Owners only.
 import { S, api, attempt, can, closeDialog, day, get, h, openForm, owner, refresh, rows, show, tag, toast, today } from '../../core/kernel.js';
-import { KINDS, MAX, canShow, sizeText } from './rules.js';
+import { KINDS, MAX, canShow, checks, sizeText } from './rules.js';
 
 // The same address the server checks each time: a copied link opens nothing without an owner's login.
 const link = (f, text) => h('a', { class: 'more', href: `/api/file/${f.id}`, target: '_blank', rel: 'noopener' }, text);
@@ -39,18 +39,32 @@ const turn = (f) => attempt(async () => {
   toast(shown === 'yes' ? 'Ready for their dashboard. No client can open it yet' : 'Only for owners again');
 });
 
+const fromDrive = (f) => ({ ...f, from_drive: f.added_by === 'Drive' });
+const checkDrive = attempt(async () => {
+  const r = await api('POST', '/api/drive-check');
+  await refresh();
+  toast(r.error ?? `Drive read: ${r.added} new, ${r.gone} no longer there`);
+});
+const when = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+// Add and Replace only where the hub keeps the PDF itself. With Drive on, papers go in Drive.
+const canAdd = () => S.storage && !S.drive?.on;
+
 function card(c) {
   if (!can('files')) return [];
-  const all = rows('files').filter((f) => f.client_id === c.id);
-  if (!S.storage && !all.length) return [];
+  const all = rows('files').filter((f) => f.client_id === c.id).map(fromDrive);
+  if (!S.storage && !S.drive?.on && !all.length) return [];
+  const look = S.drive?.on ? checks(c, all, S.drive.report) : [];
   const now = all.filter((f) => f.state === 'in use').sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind));
   const old = all.filter((f) => f.state !== 'in use');
   const row = (f) => h('tr', {}, h('td', {}, link(f, f.title)), h('td', {}, f.kind), h('td', { 'data-th': 'Signed' }, f.signed_on ? day(f.signed_on) : h('span', { class: 'muted' }, 'no date')), h('td', {}, sizeText(f.size)),
     h('td', {}, f.shown === 'yes' ? tag('the client too', 'good') : tag('owners only')),
-    h('td', { class: 'end acts' }, h('div', { class: 'buttons' }, canShow(f) && h('button', { class: 'small', onclick: turn(f) }, f.shown === 'yes' ? 'Hide from client' : 'Show to client'), f.state === 'in use' && S.storage && h('button', { class: 'small', onclick: () => addFile(c, f) }, 'Replace'), h('button', { class: 'small', 'aria-label': `Edit ${f.title}`, onclick: () => openForm('files', f) }, 'Edit'))));
+    h('td', { class: 'end acts' }, h('div', { class: 'buttons' }, canShow(f) && h('button', { class: 'small', onclick: turn(f) }, f.shown === 'yes' ? 'Hide from client' : 'Show to client'), f.state === 'in use' && canAdd() && !f.from_drive && h('button', { class: 'small', onclick: () => addFile(c, f) }, 'Replace'), h('button', { class: 'small', 'aria-label': `Edit ${f.title}`, onclick: () => openForm('files', f) }, 'Edit'))));
   const list = (some) => h('div', { class: 'scroll' }, h('table', { class: 'rows files' }, h('thead', {}, h('tr', {}, ['Signed file', 'What it is', 'Signed', 'Size', 'Who sees it', ''].map((t) => h('th', {}, t)))), h('tbody', {}, some.map(row))));
-  return [h('div', { class: 'head' }, h('h4', {}, 'Signed files'), S.storage && h('button', { class: 'small', onclick: () => addFile(c) }, 'Add a signed file')),
-    now.length ? list(now) : h('p', { class: 'muted' }, 'None yet. Add the signed agreement and NDA.'),
+  const drive = S.drive?.on && h('p', { class: 'muted' }, S.drive.report?.at ? `From Drive, read ${when(S.drive.report.at)}.` : 'From Drive, not read yet.', ' ', h('button', { class: 'small', onclick: checkDrive }, 'Check Drive now'));
+  return [h('div', { class: 'head' }, h('h4', {}, 'Signed files'), canAdd() && h('button', { class: 'small', onclick: () => addFile(c) }, 'Add a signed file')),
+    drive, S.drive?.report?.error && h('p', { class: 'error', role: 'alert' }, S.drive.report.error),
+    look.length > 0 && h('ul', { class: 'look' }, look.map((t) => h('li', {}, tag('look', 'warn'), ' ', t))),
+    now.length ? list(now) : h('p', { class: 'muted' }, S.drive?.on ? "None yet. Put the signed agreement and NDA in the client's Drive folder." : 'None yet. Add the signed agreement and NDA.'),
     old.length > 0 && h('details', {}, h('summary', {}, `Old (${old.length})`), list(old))];
 }
 
@@ -58,7 +72,9 @@ export default {
   labels: { files: (f) => `${f.title}, ${get('clients', f.client_id)?.name ?? ''}` },
   formNote: (entity) => entity === 'files' && ['To delete one, set it to old and save first. Deleting also deletes the PDF.'],
   clientCard: card,
-  coverage: () => owner() && [S.storage
+  coverage: () => owner() && [S.drive?.on
+    ? { have: !rows('clients').some((c) => checks(c, rows('files').filter((f) => f.client_id === c.id).map(fromDrive), S.drive.report).length), need: 'Every client with its signed agreement and NDA in Drive, one version each', get: 'Papers checked every day against Drive, each one click away', go: 'clients' }
+    : S.storage
     ? { have: rows('files').some((f) => f.kind === 'agreement' && f.state === 'in use'), need: 'The signed agreement of each client', get: 'Every contract one click away, with a record of who opened it', go: 'clients' }
     : { have: false, need: 'File storage turned on in Cloudflare (R2)', get: 'Signed agreements kept privately in the hub', go: 'setup' }],
 };

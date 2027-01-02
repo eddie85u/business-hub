@@ -27,3 +27,6 @@ export function split(cents, weights) {
   for (const i of raw.map((r, i) => [r - out[i], i]).sort((a, b) => b[0] - a[0]).map((x) => x[1])) if (left-- > 0) out[i] += 1;
   return out;
 }
+
+// The calendar day in the business's own time zone (`timezone` in hub.config.js; UTC when it names none): after 7 pm in Bogota the UTC day is already tomorrow.
+export const dayIn = (zone, at = new Date()) => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: zone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at); } catch { return at.toISOString().slice(0, 10); } };

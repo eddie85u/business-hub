@@ -6,22 +6,31 @@ import { forecastLines } from './rules.js';
 
 /* ---------- clients ---------- */
 export const signalRow = (c) => { const list = slot('signals', c); return list.length > 0 && h('div', { class: 'signals' }, list.map(([name, text, tone, go]) => h('a', { class: `signal ${tone}`, href: `#${go}` }, h('span', {}, name), h('b', {}, text)))); };
+// On a phone a client folds: its name, status and signals stay, and the rest opens on a tap. The one a link or a jump lands on opens by itself.
+const phone = matchMedia('(max-width: 700px)');
+phone.addEventListener('change', () => { if (at()[0] === 'clients') draw(); });
+const unfolded = new Set();
 function clientCard(c) {
   const served = rows('clients').filter((x) => x.partner_id === c.id);
+  const rest = [h('p', { class: 'muted' }, [c.legal_name, c.systems].filter(Boolean).join(' · ')), c.contacts && h('p', { class: 'pre' }, c.contacts), served.length > 0 && h('p', {}, h('b', {}, 'Partner. We serve through them: '), served.map((x) => x.name).join(', ')),
+    slot('clientCard', c), slot('papers', { client_id: c.id }), c.notes && h('details', {}, h('summary', {}, 'Notes'), h('p', { class: 'pre' }, c.notes)), clientTrail(c)];
+  const inside = [has('engagements') && 'seats', can('files') && 'files', has('documents') && 'documents', 'trail'].filter(Boolean).join(', ');
+  const fold = phone.matches && h('details', { class: 'client-more', open: unfolded.has(c.id), ontoggle: (e) => unfolded[e.target.open ? 'add' : 'delete'](c.id) }, h('summary', {}, `${inside.charAt(0).toUpperCase()}${inside.slice(1)}`), rest);
   return h('article', { class: 'panel client', id: `client-${c.id}`, tabindex: -1 }, h('div', { class: 'head' }, h('h3', {}, c.name, ' ', tag(c.status, c.status === 'active' ? 'good' : ''), c.partner_id && [' ', tag(`through ${get('clients', c.partner_id)?.name}`)]), h('div', { class: 'buttons' }, slot('clientActions', c), can('clients') && h('button', { class: 'small', 'aria-label': `Edit ${c.name}`, onclick: () => openForm('clients', c) }, 'Edit'))),
-    h('p', { class: 'muted' }, [c.legal_name, c.systems].filter(Boolean).join(' · ')), c.contacts && h('p', { class: 'pre' }, c.contacts), served.length > 0 && h('p', {}, h('b', {}, 'Partner. We serve through them: '), served.map((x) => x.name).join(', ')), c.status === 'active' && signalRow(c),
-    slot('clientCard', c), slot('papers', { client_id: c.id }), c.notes && h('details', {}, h('summary', {}, 'Notes'), h('p', { class: 'pre' }, c.notes)), clientTrail(c));
+    c.status === 'active' && signalRow(c), fold || rest);
 }
 // With more than a few clients the page is long: one tap takes you to the card.
-const jump = (c) => () => { const el = document.getElementById(`client-${c.id}`); el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); el.focus({ preventScroll: true }); };
-const clientsPage = () => { const to = get('clients', Number(at()[1])); if (to) requestAnimationFrame(() => { history.replaceState(null, '', '#clients'); jump(to)(); }); return clientsList(); };
+const jump = (c) => () => { const el = document.getElementById(`client-${c.id}`); const fold = el.querySelector(':scope > .client-more'); if (fold) fold.open = true; el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); el.focus({ preventScroll: true }); };
+const clientsPage = () => { const to = get('clients', Number(at()[1])); if (to) { unfolded.add(to.id); requestAnimationFrame(() => { history.replaceState(null, '', '#clients'); jump(to)(); }); } return clientsList(); };
 const clientsList = () => [
   h('div', { class: 'head' }, h('h2', {}, 'Clients'), h('div', { class: 'buttons' }, slot('clientButtons'), add('clients', 'Add client', { status: 'active' }))),
   rows('clients').length > 3 && h('div', { class: 'buttons jump', role: 'group', 'aria-label': 'Go to a client' }, rows('clients').map((c) => h('button', { class: 'small', onclick: jump(c) }, c.name))),
   rows('clients').length ? rows('clients').map(clientCard) : h('p', { class: 'muted' }, 'No clients yet.'),
 ];
+// The worst first: at risk, to watch, then the ones that are fine.
 function health() {
-  const list = rows('clients').filter((c) => c.status === 'active' && slot('signals', c).length);
+  const worst = (c) => { const tones = slot('signals', c).map((x) => x[2]); return tones.includes('bad') ? 0 : tones.includes('warn') ? 1 : 2; };
+  const list = rows('clients').filter((c) => c.status === 'active' && slot('signals', c).length).sort((a, b) => worst(a) - worst(b));
   return list.length ? list.map((c) => h('div', { class: 'health' }, h('a', { href: `#clients/${c.id}` }, h('b', {}, c.name)), signalRow(c))) : h('p', { class: 'muted' }, 'No active client yet. ', h('a', { href: '#clients' }, 'Add one in Clients'), '.');
 }
 

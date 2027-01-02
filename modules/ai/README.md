@@ -32,7 +32,7 @@ The permission an assistant gets opens everything in its Access application. On 
 5. Copy the application's audience tag to `ACCESS_AUD` and deploy.
 6. In the hub: Access > AI > Turn on, let people in, and mark the clients that agreed.
 
-**Check before real use** (the first live hub passed on 2026-12-16: an address not on the list is refused, PKCE is required, and the screen names the app even with a login already open): the login shows a screen with the name of the app that asks, every time a new one connects. If it lets a new app in without asking, do not use it: a link could then connect a stranger's app with your login.
+**Check before real use** (the first hub passed on 2026-12-16: an address not on the list is refused, PKCE is required, and the screen names the app even with a login already open): the login shows a screen with the name of the app that asks, every time a new one connects. If it lets a new app in without asking, do not use it: a link could then connect a stranger's app with your login.
 
 **To stop someone:** Switch off in Access, AI. Then Zero Trust > Team & resources > Users > revoke their session, and take the email off the policy.
 

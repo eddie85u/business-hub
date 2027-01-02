@@ -115,6 +115,7 @@ export default {
       const good = rows.filter((r) => { const ok = Boolean(client(r.x.client)); if (!ok) held.push({ item: r.x, reason: 'It has no client' }); return ok; });
       await upsert(ctx.db, 'invoices', source, good.map(({ x, cents, own }) => ({ external_id: x.external_id, client_id: client(x.client), period: x.date.slice(0, 7), number: x.number ?? null, amount_cents: cents, issue_date: x.date, due_date: x.due_date ?? null, status: x.status, ...own })), ['period']);
       await drop(ctx, 'invoices', source, gone);
+      for (const m of ctx.reg.modules) await m.billed?.(ctx, source, good.map((r) => r.x));
       return held;
     },
     async costs(ctx, source, list) {

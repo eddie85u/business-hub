@@ -1,6 +1,8 @@
-// NDAs, agreements and offers, written from templates with what the hub already knows. Nothing is sent or signed here: a person checks it, prints it and sends it.
+// NDAs, agreements and offers, written from templates with what the hub already knows. A person checks each one and makes it final;
+// then it is printed and signed outside, or sent to be signed online (signing.js), when the hub has an address for that.
 import { needed, pick } from '../../core/server/fields.js';
-import { code, fill } from './rules.js';
+import { code, fill, theirs } from './rules.js';
+import signing, { address, isOut, standing, wasSent } from './signing.js';
 
 const LINKS = ['client_id', 'deal_id', 'candidate_id', 'person_id'];
 const ownersOnly = (ctx) => { if (ctx.user.role !== 'owner') throw new ctx.Refused(403, 'Owners only'); };
@@ -30,15 +32,21 @@ async function open(ctx, id) {
   const template = templateOf(ctx, doc.template);
   const facts = await factsFor(ctx, doc);
   const out = { ...row, for: facts.for ?? null, note: template?.note ?? null };
-  if (doc.status !== 'draft') return { doc, out: { ...out, text: doc.body ?? '', signers: JSON.parse(signers ?? '[]'), fields: [], missing: [] } };
+  if (doc.status !== 'draft') {
+    // Sent to be signed online: the page shows where it stands and, once someone signed, the text and names as signed.
+    const sign = await standing(ctx, doc);
+    const live = sign && sign.status !== 'withdrawn' && sign.text;
+    return { doc, out: { ...out, text: (live && sign.text) || doc.body || '', signers: live ? sign.signers : JSON.parse(signers ?? '[]'), fields: [], missing: [], signing: sign } };
+  }
   if (!template) throw new ctx.Refused(409, 'Its template is no longer in this hub');
   const others = await family(ctx, facts, id);
   for (const o of others) if (o.status === 'signed') facts[`signed.${o.template}`] = o.signed_on;
   const done = fill(template, facts, JSON.parse(raw), Object.assign({}, ...others.map((o) => JSON.parse(o.typed))));
   const missing = [...done.missing, ...['us.legal_name', 'us.signer'].filter((k) => !facts[k]).map(() => 'Who signs for us (in Setup)').slice(0, 1)];
   const person = !facts.client_id && !facts.deal_id;
+  const open = fill(template, facts, JSON.parse(raw), Object.assign({}, ...others.map((o) => JSON.parse(o.typed))), true);
   const them = done.fields.find((x) => x.key === 'party')?.value || facts['client.legal_name'] || facts.for || '';
-  return { doc, out: { ...out, number: done.fields.find((x) => x.key === 'number')?.value ?? null, text: done.text, fields: done.fields, missing, signers: [{ name: facts['us.legal_name'] ?? '', by: [facts['us.signer'], facts['us.signer_title']].filter(Boolean).join(', ') }, { name: them, by: person ? them : '' }] } };
+  return { doc, sign: { text: open.text, fields: theirs(open, open.text) }, out: { ...out, number: done.fields.find((x) => x.key === 'number')?.value ?? null, text: done.text, fields: done.fields, missing, signers: [{ name: facts['us.legal_name'] ?? '', by: [facts['us.signer'], facts['us.signer_title']].filter(Boolean).join(', ') }, { name: them, by: person ? them : '' }] } };
 }
 
 async function make(ctx, template, links) {
@@ -78,7 +86,7 @@ async function add(ctx, body) {
 const NEXT = { draft: ['final', 'cancelled'], final: ['draft', 'signed', 'cancelled'], signed: [], cancelled: ['draft'] };
 async function change(ctx, body, id) {
   ownersOnly(ctx);
-  const { doc, out } = await open(ctx, id ?? 0);
+  const { doc, out, sign } = await open(ctx, id ?? 0);
   const { values, status, signed_on, link } = body ?? {};
   const set = {};
   if (values !== undefined) {
@@ -92,12 +100,13 @@ async function change(ctx, body, id) {
   }
   if (status !== undefined) {
     if (values !== undefined || !NEXT[doc.status].includes(status)) throw new ctx.Refused(409, `It is ${doc.status}: that step is not possible`);
+    if (doc.status === 'final' && await isOut(ctx.db, id)) throw new ctx.Refused(409, 'It is out for signature. Withdraw it first');
     if (status === 'final' && out.missing.length) throw new ctx.Refused(409, `Still missing: ${out.missing.join(', ')}`);
     if (status === 'signed' && !(/^\d{4}-\d{2}-\d{2}$/.test(signed_on ?? '') && !Number.isNaN(Date.parse(signed_on)) && signed_on <= ctx.today)) throw new ctx.Refused(400, 'Write the day it was signed');
     if (link && !/^https:\/\/\S{1,500}$/.test(link)) throw new ctx.Refused(400, 'The link starts with https://');
     Object.assign(set, { status },
-      status === 'final' && { body: out.text, signers: JSON.stringify(out.signers), number: out.number, final_on: ctx.today },
-      status === 'draft' && { body: null, signers: null, final_on: null },
+      status === 'final' && { body: out.text, signers: JSON.stringify(out.signers), number: out.number, final_on: ctx.today, sign_text: sign.text, sign_fields: JSON.stringify(sign.fields) },
+      status === 'draft' && { body: null, signers: null, final_on: null, sign_text: null, sign_fields: null },
       status === 'signed' && { signed_on, link: link || null });
   }
   if (!Object.keys(set).length) throw new ctx.Refused(400, 'Nothing to change');
@@ -121,17 +130,21 @@ export default {
     ['our_legal_name', 'text', 'Documents: your company, as it signs', { default: '' }],
     ['our_signer', 'text', 'Documents: who signs for you', { default: '' }],
     ['our_signer_title', 'text', 'Documents: their title', { default: '' }],
+    ...signing.settings,
   ],
   async before(ctx, entity, row, before) {
     if (entity !== 'documents') return;
     if (row) throw new ctx.Refused(409, 'Open the document to change it');
     if (!['draft', 'cancelled'].includes(before.status)) throw new ctx.Refused(409, 'A final or signed document stays. Cancel it instead');
+    if (await wasSent(ctx.db, before.id)) throw new ctx.Refused(409, 'It was sent for signature once, so its trail stays. Leave it cancelled');
   },
   won: (ctx, deal_id) => prepare(ctx, 'won', { deal_id }),
   hired: (ctx, links) => prepare(ctx, 'hired', links),
-  gives: (ctx) => (ctx.user.role === 'owner' ? { templates: ctx.reg.documents.map(({ name, title, for: whom, when, once }) => ({ name, title, for: whom, when, once: Boolean(once) })) } : {}),
+  open: signing.open,
+  gives: (ctx) => (ctx.user.role === 'owner' ? { signing: Boolean(address(ctx.env, ctx.reg.config)), templates: ctx.reg.documents.map(({ name, title, for: whom, when, once }) => ({ name, title, for: whom, when, once: Boolean(once) })) } : {}),
   routes: {
     'GET document': async (ctx, _b, id) => { ownersOnly(ctx); return (await open(ctx, id ?? 0)).out; },
     'POST document': (ctx, body, id) => (id ? change(ctx, body, id) : add(ctx, body)),
+    ...signing.routes,
   },
 };

@@ -278,13 +278,13 @@ function invoiceBar(m) {
 }
 const invoicesPage = () => [section('Invoices', [add('invoices', 'Add one', { period: thisMonth, status: 'draft' }), slot('invoiceButtons')],
   h('p', { class: 'muted' }, 'The legal invoice is still issued in your billing system. Drafts here are only a check before that.'),
-  invoiceBar(thisMonth), table('invoices', [...rows('invoices')].sort((a, b) => b.period.localeCompare(a.period) || b.id - a.id), [['Month', (i) => monthName(i.period)], ['Client', (i) => get('clients', i.client_id)?.name], has('engagements') && ['Seat', (i) => get('engagements', i.engagement_id)?.role ?? 'All'], ['Number', (i) => i.number], ['Amount', (i) => money(i.amount_cents), 'num'], ['Due', (i) => day(i.due_date)], ['Status', (i) => (isLate(i) ? tag('late', 'bad') : tag(i.status, i.status === 'paid' ? 'good' : ''))], ['From', (i) => i.source && tag(i.source)]].filter(Boolean), 'No invoices yet.'))];
+  invoiceBar(thisMonth), table('invoices', [...rows('invoices')].sort((a, b) => b.period.localeCompare(a.period) || b.id - a.id), [['Month', (i) => monthName(i.period)], ['Client', (i) => get('clients', i.client_id)?.name], has('engagements') && ['Seat', (i) => get('engagements', i.engagement_id)?.role ?? 'All'], ['Number', (i) => i.number], ['Amount', (i) => money(i.amount_cents), 'num'], ['Due', (i) => day(i.due_date)], ['Status', (i) => (isLate(i) ? tag('late', 'bad') : tag(i.status, i.status === 'paid' ? 'good' : ''))], ['From', (i) => i.source && tag(i.source)], rows('invoices').some((i) => slot('invoiceLink', i).length) && ['In English', (i) => slot('invoiceLink', i)[0]]].filter(Boolean), 'No invoices yet.'))];
 
 export default {
   labels: { invoices: (i) => `${get('clients', i.client_id)?.name ?? '?'} ${i.number ?? monthName(i.period)}`, costs: (c) => `${c.label}, ${monthName(c.month)}` },
   pages: () => [
     { id: 'financials', name: 'Financials', group: 'Money', show: owner, draw: financialsPage, blocks: dashboardBlocks },
-    { id: 'invoices', name: 'Invoices', group: 'Money', show: () => staff(), draw: invoicesPage }],
+    { id: 'invoices', name: 'Invoices', group: 'Money', show: () => staff(), draw: () => (at()[1] && slot('invoicePage', at()[1])[0]) || invoicesPage() }],
   stats() {
     if (!staff()) return [];
     const unpaid = sum(rows('invoices').filter((i) => i.status === 'sent'), (i) => i.amount_cents);
@@ -295,8 +295,10 @@ export default {
     const m = owner() && month();
     if (!m) return [];
     const s = summary(actual(m, D()));
-    return [section(`${monthName(m)} in short`, [s.direct > 0 && h('a', { class: 'more', href: '#financials/clients' }, 'Margin by client'), h('a', { class: 'more', href: '#financials' }, 'Open the dashboard')],
-      h('div', { class: 'stats' }, stat(short(s.revenue), 'revenue'), s.direct > 0 && stat(pct(s.grossPct), 'gross margin', s.grossPct * 100 < S.settings.target_gross_pct ? 'bad' : 'good'), s.direct > 0 && stat(short(s.ebitda), `EBITDA, ${pct(s.ebitdaPct)}`, s.ebitda < 0 ? 'bad' : 'good')))];
+    // Tiles that say their own month, so they can share one band with the other numbers of the first page.
+    const of = `in ${monthName(m)}`;
+    return [stat(short(s.revenue), `revenue ${of}`), s.direct > 0 && stat(pct(s.grossPct), `gross margin ${of}`, s.grossPct * 100 < S.settings.target_gross_pct ? 'bad' : 'good'), s.direct > 0 && stat(short(s.ebitda), `EBITDA ${of}, ${pct(s.ebitdaPct)}`, s.ebitda < 0 ? 'bad' : 'good'),
+      h('p', { class: 'stats-more' }, s.direct > 0 && h('a', { class: 'more', href: '#financials/clients' }, 'Margin by client', h('span', { 'aria-hidden': 'true' }, ' ›')), h('a', { class: 'more', href: '#financials' }, 'Open the dashboard', h('span', { 'aria-hidden': 'true' }, ' ›')))];
   },
   alerts() {
     const m = owner() && month();

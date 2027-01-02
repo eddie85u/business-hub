@@ -15,20 +15,32 @@ function nextUp() {
   return section('Next up', slot('actionButton'), list.length ? [late > 0 && h('p', { class: 'muted' }, `${count(late, 'thing')} late, ${list.length} in all. The oldest first.`), h('ul', { class: 'todo' }, list.slice(0, FIRST).map(item)),
     list.length > FIRST && h('details', { class: 'rest' }, h('summary', {}, `Show ${list.length - FIRST} more`), h('ul', { class: 'todo' }, list.slice(FIRST).map(item)))] : h('p', { class: 'muted' }, 'Nothing waiting.'));
 }
-function todayBlocks() {
+// What Today shows after its lists: the month in short, numbers, what to add next, every client and the seats.
+// A first page that takes Today's place shows the same (slot `todayMore`), so nobody loses them with the page.
+function more() {
   const gaps = missing();
   const all = slot('coverage').length;
   const gap = gaps[0];
+  return {
+    month: slot('summary'),
+    numbers: slot('stats'),
+    missing: gap && h('a', { class: 'nudge', href: `#${gap.go}` }, h('span', { class: 'meter', role: 'img', 'aria-label': `${all - gaps.length} of ${all} sources in place` }, h('i', { style: { width: `${((all - gaps.length) / all) * 100}%` } })), h('span', {}, h('b', {}, `Add this and you get: ${gap.get.charAt(0).toLowerCase()}${gap.get.slice(1)}`), h('small', {}, `${gap.need}. ${all - gaps.length} of ${all} sources in place.`))),
+    clients: slot('health'),
+    dates: slot('overview'),
+  };
+}
+function todayBlocks() {
+  const m = more();
   return [
     ['alerts', 'What needs a look', slot('alerts')],
     ['next', 'Next up', nextUp()],
     ...slot('today'),
-    ['month', 'The month in short', slot('summary')],
-    ['numbers', 'Numbers', slot('stats').length > 0 && h('div', { class: 'stats' }, slot('stats'))],
-    ['missing', 'What to add next', gap && h('a', { class: 'nudge', href: `#${gap.go}` }, h('span', { class: 'meter', role: 'img', 'aria-label': `${all - gaps.length} of ${all} sources in place` }, h('i', { style: { width: `${((all - gaps.length) / all) * 100}%` } })), h('span', {}, h('b', {}, `Add this and you get: ${gap.get.charAt(0).toLowerCase()}${gap.get.slice(1)}`), h('small', {}, `${gap.need}. ${all - gaps.length} of ${all} sources in place.`)))],
-    ['clients', 'How each client is doing', slot('health').length > 0 && section('How each client is doing', null, slot('health'))],
-    ['dates', 'Seats and dates', slot('overview')],
-  ].map(([id, name, view]) => ({ id, name, view })).filter((b) => (Array.isArray(b.view) ? b.view.length : b.view));
+    ['month', 'The month in short', m.month, true],
+    ['numbers', 'Numbers', m.numbers, true],
+    ['missing', 'What to add next', m.missing],
+    ['clients', 'How each client is doing', m.clients.length > 0 && section('How each client is doing', null, m.clients)],
+    ['dates', 'Seats and dates', m.dates],
+  ].map(([id, name, view, tiles]) => ({ id, name, view, tiles })).filter((b) => (Array.isArray(b.view) ? b.view.length : b.view));
 }
 function todayPage() {
   // Hiding the alerts keeps the page calm, but nothing urgent goes by in silence.
@@ -47,11 +59,15 @@ const ACCESS = () => [
   ...(has('portal_logins') ? [['client', 'a company you work for', 'Reads only its own page: what it pays, who works for it, its invoices and its signed papers. And only once an owner opens it.'],
     ['partner', 'a firm that hires you for several of its own clients, and pays', 'Reads only its own page: the total, and each of its accounts. And only once an owner opens it.']]
     : [['Client', 'the company you work for', 'Has no login here. They are people you serve, not a kind of access.']])];
+// A short table keeps its width, so a name is never far from its status; two short ones share the row on a wide screen (`twin`).
+const short = (el) => { el.classList.add('short'); return el; };
 const peoplePage = () => [
-  section('People', add('people', 'Add person', { status: 'active' }), table('people', rows('people'), [['Name', (p) => p.name], has('engagements') && ['Seats now', (p) => slot('personSeats', p).join('; ')], ['Status', (p) => tag(p.status)]].filter(Boolean), 'No people yet.')),
+  short(section('People', add('people', 'Add person', { status: 'active' }), table('people', rows('people'), [['Name', (p) => p.name], has('engagements') && ['Seats now', (p) => slot('personSeats', p).join('; ')], ['Status', (p) => tag(p.status)]].filter(Boolean), 'No people yet.'))),
   owner() && h('p', { class: 'muted' }, 'Who can log in is in ', h('a', { href: '#access/team' }, 'Access'), '.')];
-const loginsView = () => [
-  section('Who can log in', add('users', 'Add login', { role: 'member', active: 1 }), h('details', {}, h('summary', {}, 'What each access means'), h('dl', { class: 'panel' }, ACCESS().map(([k, who, what]) => h('div', {}, h('dt', {}, h('b', {}, ROLES[k] ?? k), `, ${who}`), h('dd', {}, what))))), has('portal_logins') && h('p', { class: 'muted' }, 'These are the logins of the team. The people of a client or a partner are added in the ', h('a', { href: '#access/clients' }, 'Clients tab'), '.'), table('users', rows('users'), [['Name', (u) => u.name], ['Email', (u) => u.email], ['Access', (u) => tag(u.active ? ROLES[u.role] : 'off')]], 'No logins.'))];
+// The logins, and beside them what each access means: open at the side on a wide screen, folded above the list on a narrow one.
+const loginsView = () => [section('Who can log in', add('users', 'Add login', { role: 'member', active: 1 }), h('div', { class: 'twin' },
+  h('div', {}, has('portal_logins') && h('p', { class: 'muted' }, 'These are the logins of the team. The people of a client or a partner are added in the ', h('a', { href: '#access/clients' }, 'Clients tab'), '.'), table('users', rows('users'), [['Name', (u) => u.name], ['Email', (u) => u.email], ['Access', (u) => tag(u.active ? ROLES[u.role] : 'off')]], 'No logins.')),
+  h('details', { class: 'means', open: matchMedia('(min-width: 1200px)').matches }, h('summary', {}, 'What each access means'), h('dl', { class: 'panel' }, ACCESS().map(([k, who, what]) => h('div', {}, h('dt', {}, h('b', {}, ROLES[k] ?? k), `, ${who}`), h('dd', {}, what)))))))];
 // Access: one page for who gets in. Its tabs come from slot `access` ({ id, name, long, draw }), each one only for who may open it.
 const ACCESS_TABS = ['team', 'clients', 'ai'];
 const accessTabs = () => slot('access').sort((a, b) => ACCESS_TABS.indexOf(a.id) - ACCESS_TABS.indexOf(b.id));
@@ -128,12 +144,14 @@ function settingsForm() {
   const inputs = S.settingFields.map(([key, type, text, o]) => {
     const v = S.settings[key];
     const isNum = ['num', 'int', 'money'].includes(type);
-    return { key, type, text, isNum, el: h('input', { id: `s-${key}`, type: isNum ? 'number' : type === 'date' ? 'date' : 'text', step: type === 'money' ? '0.01' : 'any', min: isNum ? 0 : null, max: o.max, required: o.required, value: type === 'money' ? (v / 100).toFixed(2) : v }) };
+    const made = { key, type, text, isNum, el: h('input', { id: `s-${key}`, type: isNum ? 'number' : type === 'date' ? 'date' : 'text', step: type === 'money' ? '0.01' : 'any', min: isNum ? 0 : null, max: o.max, required: o.required, value: type === 'money' ? (v / 100).toFixed(2) : v }) };
+    return { ...made, was: made.el.value };
   });
   const send = async (e) => {
     e.preventDefault();
     try {
-      await api('PUT', '/api/settings', Object.fromEntries(inputs.map(({ key, type, isNum, el }) => [key, el.value === '' ? null : type === 'money' ? Math.round(Number(el.value) * 100) : isNum ? Number(el.value) : el.value])));
+      // Only what was changed here is sent, so a page left open for days never puts old values back over newer ones.
+      await api('PUT', '/api/settings', Object.fromEntries(inputs.filter(({ el, was }) => el.value !== was).map(({ key, type, isNum, el }) => [key, el.value === '' ? null : type === 'money' ? Math.round(Number(el.value) * 100) : isNum ? Number(el.value) : el.value])));
       closeDialog();
       await refresh();
       toast('Saved');
@@ -150,13 +168,13 @@ function setupPage() {
     list.length > 0 && section('What you have, and what you would get', null, h('ul', { class: 'coverage' }, [...list].sort((a, b) => a.have - b.have).map(item))),
     S.others.length > 0 && section('Not turned on', null, h('ul', { class: 'coverage' }, S.others.map((o) => h('li', {}, h('div', {}, h('b', {}, o.title), h('small', {}, o.adds)))))),
     section('Settings', h('button', { onclick: settingsForm }, 'Change settings'), h('dl', { class: 'panel' }, S.settingFields.map(([key, type, text]) => h('div', {}, h('dt', {}, text), h('dd', {}, type === 'money' ? (S.settings[key] / 100).toLocaleString('en-US') : String(S.settings[key] || 'none')))))),
-    slot('setup'),
+    h('div', { class: 'twin' }, slot('setup')),
   ];
 }
 
 // First and last among the pages, with every module's pages in between.
 // Today gives way when a module has a first page of its own for this person (slot `replaces`).
-export const first = { pages: () => [{ id: 'today', name: 'Today', first: true, show: () => staff() && !slot('replaces').includes('today'), draw: todayPage, blocks: todayBlocks }], nextUp: () => [nextUp()] };
+export const first = { pages: () => [{ id: 'today', name: 'Today', first: true, show: () => staff() && !slot('replaces').includes('today'), draw: todayPage, blocks: todayBlocks }], nextUp: () => [nextUp()], todayMore: () => [more()] };
 export const last = {
   // With one tab the page has that tab's own name: someone who only connects their assistant reads "AI access".
   pages: () => [{ id: 'people', name: 'People', group: 'Team', show: () => staff(), draw: peoplePage },

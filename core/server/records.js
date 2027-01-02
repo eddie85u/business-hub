@@ -1,5 +1,6 @@
 // Reads and writes every record with the same rules: who may, what is valid, what it links to, and a trace of each change.
 import { validate } from './fields.js';
+import { dayIn } from '../dates.js';
 
 export class Refused extends Error { constructor(status, message) { super(message); this.status = status; } }
 
@@ -59,7 +60,11 @@ export function context(reg, env, user) {
   };
   const audit = (action, entity, id, before, after) => db.prepare('INSERT INTO audit (email, action, entity, row_id, before, after) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(user.email, action, entity, id, before ? JSON.stringify(before) : null, after ? JSON.stringify(after) : null).run();
-  const settings = async () => {
+  // Read once for each request: many parts ask, and every reading counts against the limit of the database.
+  let known;
+  const settings = () => (known ??= readSettings());
+  settings.forget = () => { known = null; };
+  const readSettings = async () => {
     const saved = new Map((await db.prepare('SELECT key, value FROM settings').all()).results.map((r) => [r.key, r.value]));
     return Object.fromEntries(reg.settings.map(([key, type, , o]) => { const v = saved.get(key) ?? o.default; return [key, ['num', 'int', 'money'].includes(type) ? Number(v) : v]; }));
   };
@@ -107,6 +112,6 @@ export function context(reg, env, user) {
   }
 
   const ctx = { db, env, user, reg, Refused, money: (c, currency) => (c / 100).toLocaleString('en-US', { style: 'currency', currency, minimumFractionDigits: c % 100 ? 2 : 0 }), canRead, canWrite, fieldsOf, read, readSmall, insert, audit, settings, save, remove,
-    today: new Date().toISOString().slice(0, 10), stamp: () => ({ at: new Date().toISOString(), author: user.name, email: user.email }) };
+    today: dayIn(reg.config?.timezone), stamp: () => ({ at: new Date().toISOString(), author: user.name, email: user.email }) };
   return ctx;
 }

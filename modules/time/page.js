@@ -43,7 +43,11 @@ function tick() {
   for (const el of document.querySelectorAll('[data-since]')) el.textContent = elapsed(now - Date.parse(el.dataset.since));
   if (run && !late && tooLong(run, new Date(now).toISOString())) { late = true; dock(); repaint?.(); }
 }
+let seats = []; // the seats of whoever is logged in, this week
+let lastSeat; // what they timed last: a seat, null for internal work. Not known yet: undefined
+const lastOf = (entries) => entries?.length ? [...entries].sort((a, b) => a.start_at.localeCompare(b.start_at)).at(-1).engagement_id ?? null : undefined;
 function setRun(me) {
+  if (me) { seats = me.seats; lastSeat = lastOf(me.entries) ?? lastSeat; }
   const next = me?.running ?? null;
   if (next?.id !== run?.id) delete draft.running;
   run = next;
@@ -62,17 +66,55 @@ async function stopNow() {
 // After something of their own changed: only their block is drawn again, never the page.
 const act = (fn, focus) => attempt(async () => { try { await fn(); } finally { await repaint?.(focus); } });
 
-// On any other page the timer stays in sight, and can be stopped there.
-const dockEl = h('div', { class: 'clock-dock', role: 'region', 'aria-label': 'Timer' });
+/* ---------- Start timer, on every page ---------- */
+// For whoever keeps time and has a seat: in the header (the foot of the list of pages on a wide screen), and on a phone where Stop will be.
+const canStart = () => Boolean(S.user.person_id && S.user.keeps_time && seats.length);
+const startMark = () => h('span', { class: 'play', 'aria-hidden': 'true' });
+const startEl = h('button', { type: 'button', class: 'small start-timer', hidden: true, 'aria-haspopup': 'dialog', onclick: (e) => quickStart(e) }, startMark(), 'Start timer');
+async function startNow(seat, name) {
+  await api('POST', '/api/time-start', { engagement_id: seat, note: null, date: nowDay() });
+  toast(`Timing: ${name}`);
+  // Their own block draws itself again when it is on the page. Anywhere else, only the count in the corner changes.
+  const drawn = repaint?.('stop');
+  if (drawn) await drawn; else setRun((await loadWeek(thisWeek())).me);
+}
+// One seat: it starts. Several: a short list, with the one they timed last on top and ready under Enter.
+const quickStart = attempt(async (e) => {
+  const from = e?.currentTarget;
+  if (from) from.disabled = true;
+  try {
+    const now = thisWeek();
+    const me = (await loadWeek(now)).me;
+    if (!me) throw new Error('The person of your login no longer exists. Ask an owner');
+    setRun(me);
+    if (run) { toast(`Already timing: ${runName}`); return; } // started somewhere else since this page opened
+    if (me.seats.length === 1) { await startNow(me.seats[0].id, me.seats[0].client); return; }
+    if (lastSeat === undefined) lastSeat = lastOf((await loadWeek(addDays(now, -7))).me?.entries) ?? lastSeat;
+    const all = [...me.seats.map((x) => [x.id, x.client, x.role]), [null, 'Internal', 'Work for no client']];
+    const list = [...all.filter(([id]) => id === lastSeat), ...all.filter(([id]) => id !== lastSeat)];
+    const error = h('p', { class: 'error', role: 'alert' });
+    const pick = ([seat, name, sub], i) => h('button', { type: 'button', class: `seat${i === 0 && lastSeat !== undefined ? ' last' : ''}`, onclick: async () => { try { await startNow(seat, name); closeDialog(); } catch (x) { error.textContent = x.message; } } },
+      h('b', {}, name), h('small', {}, sub), h('span', {}, i === 0 && lastSeat !== undefined ? 'Last used. Start' : 'Start'));
+    show(h('div', { class: 'start-pick' }, h('h2', {}, 'Start the timer for'), h('div', { class: 'seats' }, list.map(pick)), error, h('div', { class: 'buttons' }, h('button', { type: 'button', onclick: closeDialog }, 'Cancel'))));
+    $('#dialog .seat')?.focus();
+  } finally { if (from) from.disabled = false; }
+});
+
+// On any other page the timer stays in sight, and can be stopped there. Not running: on a phone, Start timer waits in the same corner.
+const dockEl = h('div', { class: 'clock-dock no-print', role: 'region', 'aria-label': 'Timer' });
 function dock() {
   if (!dockEl.isConnected) { dockEl.hidden = true; document.body.append(dockEl); new MutationObserver(dock).observe($('#main'), { childList: true }); }
-  const on = Boolean(run) && !document.querySelector('#main .clock');
-  const key = on ? `${run.id} ${late}` : '';
+  const idle = !run && canStart();
+  startEl.hidden = !idle;
+  const on = (Boolean(run) || idle) && !document.querySelector('#main .clock');
+  const key = on ? (run ? `${run.id} ${late}` : 'idle') : '';
   if (dockEl.dataset.key === key) return;
   dockEl.dataset.key = key;
   dockEl.hidden = !on;
-  dockEl.replaceChildren(...(on ? [h('a', { href: home() }, h('small', {}, late ? `On for more than ${LONG} hours` : 'Timing now'), h('b', {}, runName)),
-    late ? h('a', { class: 'more', href: home() }, 'Say when you stopped') : [h('span', { class: 'clock-count', role: 'timer', 'data-since': run.start_at }, elapsed(Date.now() - Date.parse(run.start_at))), h('button', { onclick: act(stopNow) }, 'Stop')]].flat() : []));
+  dockEl.classList.toggle('idle', on && !run);
+  dockEl.replaceChildren(...(!on ? [] : !run ? [h('button', { type: 'button', class: 'start-timer', 'aria-haspopup': 'dialog', onclick: (e) => quickStart(e) }, startMark(), 'Start timer')]
+    : [h('a', { href: home() }, h('small', {}, late ? `On for more than ${LONG} hours` : 'Timing now'), h('b', {}, runName)),
+      late ? h('a', { class: 'more', href: home() }, 'Say when you stopped') : [h('span', { class: 'clock-count', role: 'timer', 'data-since': run.start_at }, elapsed(Date.now() - Date.parse(run.start_at))), h('button', { onclick: act(stopNow) }, 'Stop')]].flat()));
 }
 let asked = false;
 function watch() {
@@ -425,6 +467,8 @@ async function timePage() {
 export default {
   pages: () => { watch(); return [{ id: 'time', name: 'Time', group: 'Team', show: () => staff() || (S.user.role === 'assistant' && Boolean(S.user.person_id)), draw: timePage }]; },
   clock: () => S.user.role === 'member' && [clockBlock()],
+  // Start timer, on every page: one press for whoever keeps time.
+  header: () => (S.user.person_id && S.user.keeps_time ? [startEl] : []),
   // Today stays calm: one line for the weeks to approve, one for the people who have not sent, and for owners one for missed time.
   todos() {
     if (!staff()) return [];

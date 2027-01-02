@@ -1,5 +1,6 @@
 // The whole server: login, reading, writing, module routes and the sync. One hub = createHub(config).
 import { cleanView } from '../arrange.js';
+import { dayIn } from '../dates.js';
 import base from './base.js';
 import { door } from './door.js';
 import { WELCOME_CSS, welcome } from './welcome.js';
@@ -17,13 +18,15 @@ const SECURITY = {
 // A route that gives a file returns a Response. It keeps its own type and gets the same protection as everything else.
 const send = (out) => { if (!(out instanceof Response)) return json(out); for (const [k, v] of Object.entries(SECURITY)) if (!out.headers.has(k)) out.headers.set(k, v); return out; };
 const json = (body, status = 200) => Response.json(body, { status, headers: SECURITY });
+// "name" or "name; .example.com": the cookie the website reads, on the whole domain, for about 13 months.
+const siteCookie = ({ site_cookie: c }) => { const [name, domain] = String(c).split(';').map((x) => x.trim()); return `${name}=1; Path=/; Max-Age=34128000; Secure; SameSite=Lax${domain ? `; Domain=${domain}` : ''}`; };
 
 // Someone outside the business (a client) is not in users: a module says who they are and which addresses they have (`guest`).
-async function currentUser(request, env, guests) {
+async function currentUser(request, env, guests, zone) {
   const email = await signedInEmail(request, env);
   const user = await env.DB.prepare('SELECT id, email, name, role, person_id, keeps_time, active FROM users WHERE email = ?').bind(email).first();
   // A login that was switched off stays off: it is never looked for among the guests.
-  if (!user) for (const g of guests) { const found = await g.find(env.DB, email, new Date().toISOString().slice(0, 10)); if (found) return { ...found, email, guest: g.routes, files: g.files }; }
+  if (!user) for (const g of guests) { const found = await g.find(env.DB, email, dayIn(zone)); if (found) return { ...found, email, guest: g.routes, files: g.files }; }
   if (!user?.active) {
     let state = user ? 'off' : 'none';
     if (!user) for (const g of guests) state = (await g.why?.(env.DB, email)) ?? state;
@@ -38,9 +41,13 @@ export function createHub({ modules, connectors = [], others = [], settings = {}
   for (const m of modules) for (const n of m.needs ?? []) if (!modules.some((x) => x.name === n)) throw new Error(`The ${m.name} module needs the ${n} module`);
   const reg = registry([base, ...modules]);
   reg.documents = documents;
+  reg.config = settings; // what hub.config.js says, as written: for what is not a setting someone changes in Setup
   // Setting: [key, type, label, { default, ... }].
   reg.settings = [...modules, ...connectors].flatMap((m) => m.settings ?? []).map(([key, type, label, o]) => [key, type, label, { ...o, default: settings[key] ?? o.default }]);
   const guests = modules.map((m) => m.guest).filter(Boolean);
+  // open: an address with no login, for people outside (signing a document). { here(url, env, config), fetch(request, ctx, exec) }.
+  // It answers everything at that address itself, so nothing of the hub is ever served there.
+  const opens = modules.map((m) => m.open).filter(Boolean);
   const ownersOnly = (ctx) => { if (ctx.user.role !== 'owner') throw new Refused(403, 'Owners only'); };
 
   async function everything(ctx) {
@@ -82,6 +89,7 @@ export function createHub({ modules, connectors = [], others = [], settings = {}
     const { row, error } = validate(reg.settings, { ...before, ...body });
     if (error) throw new Refused(400, error);
     await ctx.db.batch(Object.entries(row).map(([k, v]) => ctx.db.prepare('INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = ?2').bind(k, String(v ?? ''))));
+    ctx.settings.forget();
     await ctx.audit('change', 'settings', null, before, row);
     return { ok: true };
   }
@@ -118,7 +126,7 @@ export function createHub({ modules, connectors = [], others = [], settings = {}
   }
 
   async function api(request, env, url) {
-    const ctx = context(reg, env, await currentUser(request, env, guests));
+    const ctx = context(reg, env, await currentUser(request, env, guests, settings.timezone));
     const { method } = request;
     const [head, second, third, ...more] = url.pathname.split('/').slice(2);
     const isId = (v) => /^[1-9]\d{0,14}$/.test(v);
@@ -183,13 +191,14 @@ export function createHub({ modules, connectors = [], others = [], settings = {}
   }
 
   return {
-    async fetch(request, env) {
+    async fetch(request, env, exec) {
       const url = new URL(request.url);
       const isApi = url.pathname.startsWith('/api/');
       try {
+        for (const o of opens) if (o.here(url, env, settings)) return send(await o.fetch(request, context(reg, env, { role: 'none', email: 'outside', name: 'Outside' }), exec));
         if (request.method === 'GET' && (url.pathname === '/welcome' || url.pathname.startsWith('/welcome/'))) return await welcomePage(request, env, url);
         if (isApi) return send(await api(request, env, url));
-        const user = await currentUser(request, env, guests);
+        const user = await currentUser(request, env, guests, settings.timezone);
         let ask = request;
         if (user.guest) {
           if (url.pathname === '/app.js') ask = new Request(new URL('/guest.js', url), request);
@@ -201,6 +210,9 @@ export function createHub({ modules, connectors = [], others = [], settings = {}
         const res = new Response(shell ? (await file.text()).replace(/<title>.*?<\/title>/, '<title>Your account</title>').replace(/<h1>.*?<\/h1>/, '<h1></h1>') : file.body, file);
         if (shell) for (const k of ['Content-Length', 'ETag']) res.headers.delete(k);
         for (const [k, v] of Object.entries(SECURITY)) res.headers.set(k, v);
+        // site_cookie: the business's own website may show "sign in" instead of its sales button to someone who signed in here.
+        // One word, no ID, no name: set only on the page itself, for anyone who got past the login.
+        if (settings.site_cookie && /^\/(index\.html)?$/.test(url.pathname)) res.headers.append('Set-Cookie', siteCookie(settings));
         return res;
       } catch (e) {
         if (e instanceof Refused) return isApi ? json({ error: e.message }, e.status) : await refusedPage(request, env, e);
@@ -212,8 +224,11 @@ export function createHub({ modules, connectors = [], others = [], settings = {}
     // Every ten minutes: carry on a sync that is half way, or start one when the last finished over 20 hours ago.
     // Once a week the first run makes the backup and stops there, so the two never share one run's limits.
     async scheduled(_event, env) {
-      if (await weeklyBackup(env)) return;
+      // A copy that fails is logged and the run goes on: the readings below must not stop because of it.
+      if (await weeklyBackup(env).catch((e) => { console.error('backup', String(e?.message ?? e).slice(0, 200)); return false; })) return;
       const ctx = context(reg, env, SYSTEM);
+      // A module with its own daily reading (files reads Drive): the first that reads takes this run.
+      for (const m of modules) if (m.daily && (await m.daily(ctx))) return;
       for (const c of connectors.filter((x) => ready(x, env))) {
         const r = await env.DB.prepare('SELECT state, finished_at FROM connections WHERE name = ?').bind(c.name).first();
         // The first reading is started by an owner, who checks what is already typed by hand.

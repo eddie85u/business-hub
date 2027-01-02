@@ -196,7 +196,23 @@ const SIDE_FROM = 5;
 const wide = matchMedia('(min-width: 1320px)');
 export const atSide = () => document.body.classList.contains('side') && wide.matches;
 // The blocks of a page ({ id, name, view }) in the order this person chose. Empty ones do not count.
-export const blocks = (page, list) => (editing() ? editBlocks(page, list) : h('div', { class: `blocks b-${page}` }, shown(list, S.prefs.blocks[page]).map((b) => h('div', { class: 'block', 'data-b': b.id }, b.view))));
+// A block of number tiles (`tiles: true`, its view a list of `stat` tiles and, after them, anything else) shares one grid with the
+// tile blocks right beside it: eight tiles read as one band, and each block is still moved or hidden on its own in Customize.
+export function tiles(list) {
+  const all = list.flatMap((b) => [b.view].flat(Infinity).filter(Boolean));
+  const stats = all.filter((x) => x.classList?.contains('stat'));
+  const n = stats.length;
+  const grid = h('div', { class: 'stats' }, stats);
+  grid.style.setProperty('--cols', n > 6 ? Math.ceil(n / 2) : n);
+  grid.style.setProperty('--wide', n > 10 ? Math.ceil(n / 2) : n);
+  return [grid, all.filter((x) => !stats.includes(x))];
+}
+export function blocks(page, list) {
+  if (editing()) return editBlocks(page, list);
+  const groups = [];
+  for (const b of shown(list, S.prefs.blocks[page])) { const last = groups.at(-1); if (b.tiles && last?.[0].tiles) last.push(b); else groups.push([b]); }
+  return h('div', { class: `blocks b-${page}` }, groups.map((g) => (g[0].tiles ? h('div', { class: 'block tiles', 'data-b': g.map((b) => b.id).join(' ') }, tiles(g)) : h('div', { class: 'block', 'data-b': g[0].id }, g[0].view))));
+}
 // What has the keyboard, so a redraw can give it back: the same kind of control, with the same words, at the same place among its like.
 function focusKey(root) {
   const el = document.activeElement;
@@ -239,7 +255,7 @@ export async function draw() {
   const head = (p, i) => groupOf(p) !== groupOf(pages[i - 1]) && groupOf(p) && h('span', { class: 'nav-group', role: 'heading', 'aria-level': '2' }, groupOf(p));
   $('#nav').replaceChildren(...pages.flatMap((p, i) => [head(p, i), edit ? editTab(p, p === page, pages.length === 1) : h('a', { href: `#${p.id}`, 'data-id': p.id, 'data-g': groupOf(p), draggable: 'false', 'aria-current': p === page ? 'page' : null }, p.name)]).filter(Boolean));
   // Done takes the place of Customize: the control that ends a mode sits where the one that started it was.
-  $('#who').replaceChildren(...(edit ? editActions() : [h('span', {}, S.user.name, !guest && h('span', { class: 'role' }, `, ${ROLES[S.user.role]}${S.local ? ' (test)' : ''}`)), all.length > 1 && !guest ? customizeButton() : '']));
+  $('#who').replaceChildren(...(edit ? editActions() : [...slot('header'), h('span', { class: 'me' }, S.user.name, !guest && h('span', { class: 'role' }, `, ${ROLES[S.user.role]}${S.local ? ' (test)' : ''}`)), all.length > 1 && !guest ? customizeButton() : '']));
   if (inNav) $('#nav [aria-current]')?.focus({ preventScroll: true });
   if (inWho >= 0) ($('#who').children[inWho] ?? $('#who').lastElementChild)?.focus({ preventScroll: true });
   closeBlocks();

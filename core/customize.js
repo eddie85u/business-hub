@@ -1,6 +1,6 @@
 // "Customize": the page itself turns editable. Each person drags their pages and blocks where they are, hides what they do not use and adds it back.
 // Pages are kept by subject: one moves among the pages of its own subject. What is saved is still one list of pages, as before there were subjects.
-import { $, S, Sortable, api, attempt, bySubject, draw, groupOf, h, pagesHere, refresh, toast } from './kernel.js';
+import { $, S, Sortable, api, attempt, bySubject, draw, groupOf, h, pagesHere, refresh, tiles, toast } from './kernel.js';
 import { arrange, reorder } from './arrange.js';
 
 let before = null; // how it was when Customize opened; null when nobody is editing
@@ -56,7 +56,7 @@ export function editBlocks(page, list) {
       h('div', { class: 'edit-bar' }, h('span', { class: 'grip', 'aria-hidden': 'true' }, '⠿'), h('b', {}, b.name),
         step('↑', 'up', () => { const o = el.previousElementSibling; o?.before(el); return o; }), step('↓', 'down', () => { const o = el.nextElementSibling; o?.after(el); return o; }),
         h('button', { type: 'button', 'aria-label': `Hide ${b.name}`, title: 'Hide', onclick: () => { hide(page, b.id); draw(); } }, '×')),
-      h('div', { class: 'edit-view', inert: true }, b.view));
+      h('div', { class: 'edit-view', inert: true }, b.tiles ? tiles([b]) : b.view));
     return el;
   };
   box.append(...arrange(list, choice(page)).filter((b) => !choice(page).hide.includes(b.id)).map(row));
