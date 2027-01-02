@@ -215,7 +215,9 @@ function looks(clients, flow) {
   const item = (cls, kind, title, why, act) => ({ cls, kind, title, why, act });
   // A reading that stopped: the numbers on this page are older than they look.
   const stale = (S.connectors ?? []).filter((c) => c.ready && c.finished_at && !c.running && Date.now() - Date.parse(c.finished_at) > 36 * 3600000);
+  const broke = (S.errors ?? []).filter((e) => Date.now() - Date.parse(e.at) < 86400000);
   const list = [
+    ...(broke.length ? [item('warn', 'Errors', `${broke.length} in the last day`, broke[0].message, go('setup'))] : []),
     ...stale.map((c) => item('bad', 'Not reading', `${c.title}: last read ${day(c.finished_at.slice(0, 10))}`, c.message || 'The daily reading stopped. Open Setup to see why', go('setup'))),
     ...money.filter((a) => a.tone === 'bad').map((a) => item('bad', 'Act now', a.text, a.why, a.id === 'low' && low >= 0 ? () => showWeek(low) : go(`financials/${a.go}`))),
     ...clients.filter((c) => c.tone === 'bad').map((c) => item('bad', 'Client at risk', c.c.name, c.why, go(`clients/${c.c.id}`))),

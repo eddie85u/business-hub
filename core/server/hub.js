@@ -18,6 +18,25 @@ const SECURITY = {
 // A route that gives a file returns a Response. It keeps its own type and gets the same protection as everything else.
 const send = (out) => { if (!(out instanceof Response)) return json(out); for (const [k, v] of Object.entries(SECURITY)) if (!out.headers.has(k)) out.headers.set(k, v); return out; };
 const json = (body, status = 200) => Response.json(body, { status, headers: SECURITY });
+// One line for the owners' list of errors (Setup). It keeps the newest 300 and never fails the request it is written from.
+const noteError = (env, source, place, email, message) => env.DB.batch([
+  env.DB.prepare('INSERT INTO errors (at, source, place, email, message) VALUES (?1, ?2, ?3, ?4, ?5)').bind(new Date().toISOString(), source, place, email, message),
+  env.DB.prepare('DELETE FROM errors WHERE id <= (SELECT max(id) FROM errors) - 300')]).catch(() => {});
+// The size is counted while reading: a body sent without Content-Length passes a check of the header.
+const MAX_BODY = 2 * 1048576;
+async function readCapped(request, max) {
+  const reader = request.body?.getReader();
+  const parts = [];
+  let size = 0;
+  for (;reader;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) { await reader.cancel(); return null; }
+    parts.push(value);
+  }
+  return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+}
 // "name" or "name; .example.com": the cookie the website reads, on the whole domain, for about 13 months.
 const siteCookie = ({ site_cookie: c }) => { const [name, domain] = String(c).split(';').map((x) => x.trim()); return `${name}=1; Path=/; Max-Age=34128000; Secure; SameSite=Lax${domain ? `; Domain=${domain}` : ''}`; };
 
@@ -37,7 +56,7 @@ async function currentUser(request, env, guests, zone) {
 
 /* modules, connectors: the ones this business turned on. others: the ones it left out, as { title, adds }, to suggest them.
    settings: this business's own starting values. documents: its templates, already read (modules/documents/rules.js). */
-export function createHub({ modules, connectors = [], others = [], settings = {}, documents = [] }) {
+export function createHub({ modules, connectors = [], others = [], settings = {}, documents = [], build = '' }) {
   for (const m of modules) for (const n of m.needs ?? []) if (!modules.some((x) => x.name === n)) throw new Error(`The ${m.name} module needs the ${n} module`);
   const reg = registry([base, ...modules]);
   reg.documents = documents;
@@ -72,7 +91,8 @@ export function createHub({ modules, connectors = [], others = [], settings = {}
         const r = runs.find((x) => x.name === c.name);
         return { name: c.name, title: c.title, gives: c.gives, howto: c.howto, secrets: c.secrets, ready: ready(c, env), running: Boolean(r?.state), finished_at: r?.finished_at ?? null, message: r?.message ?? null, saved: r?.saved ?? 0 };
       });
-      Object.assign(out, { settings, settingFields: reg.settings, others, held, connectors: links });
+      const errors = (await db.prepare('SELECT at, source, place, email, message FROM errors ORDER BY id DESC LIMIT 40').all()).results;
+      Object.assign(out, { settings, settingFields: reg.settings, others, held, connectors: links, errors });
     }
     return out;
   }
@@ -81,6 +101,15 @@ export function createHub({ modules, connectors = [], others = [], settings = {}
     const view = cleanView(body);
     if (!view) throw new Refused(400, 'That order is not valid');
     await ctx.db.prepare('INSERT INTO prefs (email, view) VALUES (?1, ?2) ON CONFLICT (email) DO UPDATE SET view = ?2').bind(ctx.user.email, JSON.stringify(view)).run();
+    return { ok: true };
+  }
+  // A page that broke on someone's screen says so, so the owners hear of it. Twenty an hour for each person, then it stays quiet.
+  async function clientError(ctx, body) {
+    const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+    const message = text(body.message, 300);
+    if (!message) throw new Refused(400, 'Bad request');
+    const { n } = await ctx.db.prepare("SELECT count(*) AS n FROM errors WHERE source = 'page' AND email = ?1 AND at > ?2").bind(ctx.user.email, new Date(Date.now() - 3600000).toISOString()).first();
+    if (n < 20) await noteError(ctx.env, 'page', text(body.place, 120), ctx.user.email, message);
     return { ok: true };
   }
   async function saveSettings(ctx, body) {
@@ -110,7 +139,7 @@ export function createHub({ modules, connectors = [], others = [], settings = {}
     await ctx.audit('import', kind, null, null, { rows: items.length, saved });
     return { saved, held: items.length - saved };
   }
-  const routes = { 'GET all': everything, 'PUT settings': saveSettings, 'PUT prefs': savePrefs, 'POST sync': syncNow, 'POST import': importRows, ...Object.assign({}, ...modules.map((m) => m.routes)) };
+  const routes = { 'GET all': everything, 'PUT settings': saveSettings, 'PUT prefs': savePrefs, 'POST sync': syncNow, 'POST import': importRows, 'POST client-error': clientError, ...Object.assign({}, ...modules.map((m) => m.routes)) };
   // Routes that receive a file instead of JSON: { 'POST file': { type, max, roles } }. The file is the body; what it is comes as JSON in the header X-About.
   const takes = Object.assign({}, ...modules.map((m) => m.takes));
   async function fileOf(request, { type, max }) {
@@ -145,7 +174,13 @@ export function createHub({ modules, connectors = [], others = [], settings = {}
       if (file) body = await fileOf(request, file);
       else {
         if (!request.headers.get('Content-Type')?.startsWith('application/json')) throw new Refused(415, 'JSON only');
-        try { body = await request.json(); } catch { throw new Refused(400, 'Bad request'); }
+        const tooMuch = () => new Refused(413, 'That is too much to send at once');
+        if (Number(request.headers.get('Content-Length')) > MAX_BODY) throw tooMuch();
+        const sent = await readCapped(request, MAX_BODY);
+        if (sent === null) throw tooMuch();
+        try { body = JSON.parse(sent); } catch { throw new Refused(400, 'Bad request'); }
+        // null, a list, a word and a number are JSON too. Only a plain object goes on.
+        if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Refused(400, 'Bad request');
       }
     }
     if (head === 'rows') {
@@ -194,10 +229,12 @@ export function createHub({ modules, connectors = [], others = [], settings = {}
     async fetch(request, env, exec) {
       const url = new URL(request.url);
       const isApi = url.pathname.startsWith('/api/');
+      // Every answer of the API says which build gave it, so an open page can tell that a newer one is out.
+      const stamp = (res) => { if (build) res.headers.set('X-Hub-Build', build); return res; };
       try {
         for (const o of opens) if (o.here(url, env, settings)) return send(await o.fetch(request, context(reg, env, { role: 'none', email: 'outside', name: 'Outside' }), exec));
         if (request.method === 'GET' && (url.pathname === '/welcome' || url.pathname.startsWith('/welcome/'))) return await welcomePage(request, env, url);
-        if (isApi) return send(await api(request, env, url));
+        if (isApi) return stamp(send(await api(request, env, url)));
         const user = await currentUser(request, env, guests, settings.timezone);
         let ask = request;
         if (user.guest) {
@@ -215,10 +252,11 @@ export function createHub({ modules, connectors = [], others = [], settings = {}
         if (settings.site_cookie && /^\/(index\.html)?$/.test(url.pathname)) res.headers.append('Set-Cookie', siteCookie(settings));
         return res;
       } catch (e) {
-        if (e instanceof Refused) return isApi ? json({ error: e.message }, e.status) : await refusedPage(request, env, e);
-        if (/UNIQUE/i.test(String(e))) return json({ error: 'That is already recorded' }, 409);
+        if (e instanceof Refused) return isApi ? stamp(json({ error: e.message }, e.status)) : await refusedPage(request, env, e);
+        if (/UNIQUE/i.test(String(e))) return stamp(json({ error: 'That is already recorded' }, 409));
         console.error('hub error', url.pathname, String(e?.message ?? e).slice(0, 200));
-        return json({ error: 'Something went wrong on our side' }, 500);
+        await noteError(env, 'server', `${request.method} ${url.pathname}`.slice(0, 120), null, String(e?.message ?? e).slice(0, 300));
+        return stamp(json({ error: 'Something went wrong on our side' }, 500));
       }
     },
     // Every ten minutes: carry on a sync that is half way, or start one when the last finished over 20 hours ago.

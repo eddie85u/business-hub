@@ -131,6 +131,7 @@ input, select, textarea { width: 100%; background: var(--card); border: 1px soli
 #toast { position: fixed; bottom: 24px; left: 50%; transform: translate(-50%, 80px); background: var(--ink); color: #fff; padding: 12px 20px; border-radius: 12px; opacity: 0; pointer-events: none; z-index: 9; max-width: calc(100vw - 32px); width: max-content; text-align: center; box-shadow: 0 6px 16px var(--shade); }
 #toast.bad { background: var(--bad-ink); } #toast.bad::before { content: '! '; font-weight: 700; }
 #toast.on { transform: translate(-50%, 0); opacity: 1; }
+.strip { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 10; max-width: calc(100vw - 32px); width: max-content; padding: 8px 16px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 14px; text-align: center; box-shadow: 0 6px 16px var(--shade); } .strip[hidden] { display: none; } .strip button { margin-left: 8px; background: #fff; color: var(--ink); border-color: #fff; } #offline { background: var(--bad-ink); } body:has(#offline:not([hidden])) #newer { top: 56px; } @media print { .strip { display: none; } }
 button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .guide h3 { margin-top: 28px; } .guide li { margin: 4px 0; max-width: 75ch; } .guide .scroll { margin: 12px 0; }
 .prose { min-width: 560px; } .prose td:first-child { white-space: normal; }

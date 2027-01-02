@@ -169,6 +169,8 @@ function setupPage() {
     S.others.length > 0 && section('Not turned on', null, h('ul', { class: 'coverage' }, S.others.map((o) => h('li', {}, h('div', {}, h('b', {}, o.title), h('small', {}, o.adds)))))),
     section('Settings', h('button', { onclick: settingsForm }, 'Change settings'), h('dl', { class: 'panel' }, S.settingFields.map(([key, type, text]) => h('div', {}, h('dt', {}, text), h('dd', {}, type === 'money' ? (S.settings[key] / 100).toLocaleString('en-US') : String(S.settings[key] || 'none')))))),
     h('div', { class: 'twin' }, slot('setup')),
+    S.errors?.length > 0 && section(`What broke (${S.errors.length})`, null, h('p', { class: 'muted' }, 'The last errors, on the server or on someone\'s page. One that repeats is worth a look.'),
+      h('details', {}, h('summary', {}, `Last one: ${S.errors[0].at.slice(0, 16).replace('T', ' ')} UTC`), h('ul', {}, S.errors.map((e) => h('li', {}, h('b', {}, e.message), h('small', { class: 'muted' }, ` ${e.at.slice(0, 16).replace('T', ' ')} UTC, ${e.source === 'page' ? `on the page of ${e.email}` : 'on the server'}${e.place ? `, ${e.place}` : ''}`)))))),
   ];
 }
 

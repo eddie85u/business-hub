@@ -59,10 +59,35 @@ export function label(entity, r) {
 
 export async function api(method, url, body) {
   const res = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined })
-    .catch(() => { throw new Error('No connection, or your login ended. Reload the page'); });
+    .catch(() => { throw said('No connection, or your login ended. Reload the page'); });
+  sawBuild(res.headers.get('X-Hub-Build'));
   const data = await res.json().catch(() => ({ error: 'Your login may have ended. Reload the page' }));
-  if (!res.ok) throw new Error(data.error ?? 'Something went wrong');
+  if (!res.ok) throw said(data.error ?? 'Something went wrong');
   return data;
+}
+/* ---------- told without asking: no connection, a newer version, and what broke goes to the owners ---------- */
+// An error the server or the network already explained. Only the others are worth a report.
+const said = (text) => Object.assign(new Error(text), { known: true });
+function strip(id, ...inside) {
+  const el = $(`#${id}`) ?? document.body.appendChild(h('div', { id, class: 'strip', role: 'status' }));
+  el.replaceChildren(...inside);
+  return el;
+}
+// The first answer says which build this page came with. A later answer from another one means the page is old.
+let build;
+function sawBuild(now) {
+  if (!now) return;
+  if (!build) build = now;
+  else if (now !== build && !$('#newer')) strip('newer', 'A newer version of this page is out. ', h('button', { class: 'small', onclick: () => window.location.reload() }, 'Reload'));
+}
+const net = () => { strip('offline', 'No connection. What you change is not saved until it is back.').hidden = navigator.onLine; };
+// Five different ones for each time the page is opened, then it stays quiet.
+const reported = new Set();
+export function report(e) {
+  const message = String(e?.message ?? e ?? '').slice(0, 300);
+  if (!message || e?.known || reported.has(message) || reported.size >= 5) return;
+  reported.add(message);
+  fetch('/api/client-error', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message, place: window.location.hash.slice(0, 120) }) }).catch(() => {});
 }
 export function toast(text, tone = '') { const t = $('#toast'); t.textContent = text; t.className = `on ${tone}`; clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), tone ? 6000 : 3500); }
 export async function refresh() { S = await api('GET', '/api/all'); S.prefs = renamedIn(S.prefs); await draw(); }
@@ -266,7 +291,7 @@ export async function draw() {
   const mine2 = (turn += 1);
   const wait = setTimeout(() => main.classList.add('busy'), 180);
   let view;
-  try { view = [await page.draw()].flat(Infinity).filter(Boolean); } catch (e) { console.error(e); view = [h('p', { class: 'error', role: 'alert' }, e.message), h('p', {}, h('button', { onclick: () => refresh().catch((x) => toast(x.message, 'bad')) }, 'Try again'))]; }
+  try { view = [await page.draw()].flat(Infinity).filter(Boolean); } catch (e) { console.error(e); report(e); view = [h('p', { class: 'error', role: 'alert' }, e.message), h('p', {}, h('button', { onclick: () => refresh().catch((x) => toast(x.message, 'bad')) }, 'Try again'))]; }
   // An address this login cannot open says so, instead of showing another page without a word.
   if (at()[0] && page.id !== at()[0]) view.unshift(h('p', { class: 'note', role: 'status' }, `That page does not exist or is not open for your login. This is ${page.name}.`));
   clearTimeout(wait);
@@ -329,6 +354,11 @@ export function start(list, name) {
   $('#main').setAttribute('tabindex', '-1');
   document.body.prepend(h('a', { class: 'skip', href: '#main', onclick: (e) => { e.preventDefault(); $('#main').focus(); } }, 'Skip to the page'));
   dragTabs();
+  window.addEventListener('online', net);
+  window.addEventListener('offline', net);
+  if (!navigator.onLine) net();
+  window.addEventListener('error', (e) => report(e.error ?? e.message));
+  window.addEventListener('unhandledrejection', (e) => report(e.reason));
   window.addEventListener('hashchange', () => { window.scrollTo(0, 0); draw(); });
   refresh().catch((e) => $('#main').replaceChildren(h('p', { class: 'error' }, e.message)));
 }

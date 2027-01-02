@@ -1,0 +1,47 @@
+# Copy this file to .github/workflows/backup.yml in your hub's own private repo, and put your database name and account ID in it.
+# A full copy of the live database every morning, kept 90 days as an artifact of this private repo.
+# It is the copy outside Cloudflare: the weekly one (business-hub/core/server/backup.js) lives in the same account as the hub.
+# It holds everything, pay and fees included: the repo stays private, and a copy never goes in git or a chat.
+# To use one: download the artifact of the day wanted and load it into a NEW database made empty
+# (`npx wrangler d1 execute <new> --remote --file my-hub.sql`), never on the live one.
+# Needs the repo secret CLOUDFLARE_API_TOKEN (permission D1: Edit, nothing else). Without it the run does nothing.
+name: Database copy
+on:
+  schedule:
+    - cron: '0 9 * * *' # early morning: pick an hour when nobody works
+  workflow_dispatch:
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: YOUR_ACCOUNT_ID # an ID, not a secret
+    steps:
+      - name: No key yet
+        if: env.CLOUDFLARE_API_TOKEN == ''
+        run: echo "::notice::No CLOUDFLARE_API_TOKEN secret yet, so no copy was made."
+      - uses: actions/checkout@v4
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        with:
+          sparse-checkout: wrangler.toml
+          sparse-checkout-cone-mode: false
+      - name: Export
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: npx --yes wrangler@4 d1 export my-hub --remote --output "$RUNNER_TEMP/my-hub.sql"
+      - name: Check that the copy can be restored
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: |
+          # Loaded into an empty database: a copy that cannot be restored fails here, not on the day it is needed.
+          sqlite3 "$RUNNER_TEMP/check.db" < "$RUNNER_TEMP/my-hub.sql"
+          test "$(sqlite3 "$RUNNER_TEMP/check.db" 'PRAGMA integrity_check')" = ok
+          test "$(sqlite3 "$RUNNER_TEMP/check.db" 'SELECT count(*) FROM users')" -gt 0
+          test "$(sqlite3 "$RUNNER_TEMP/check.db" 'SELECT count(*) FROM clients')" -gt 0
+          rm "$RUNNER_TEMP/check.db"
+      - uses: actions/upload-artifact@v4
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        with:
+          name: my-hub-${{ github.run_id }}
+          path: ${{ runner.temp }}/my-hub.sql
+          retention-days: 90
+          if-no-files-found: error

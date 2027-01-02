@@ -72,6 +72,7 @@ export default createHub({
   others: ${JSON.stringify(others)},
   settings: ${JSON.stringify(config.settings ?? {})},
   documents: ${JSON.stringify(documents)},
+  build: ${JSON.stringify(Date.now().toString(36))},
 });
 `);
   // AI assistants talk to a server of their own: it knows the modules' records and roles, and has none of their addresses (modules/ai/README.md).

@@ -118,7 +118,7 @@ async function change(ctx, body, id) {
 export default {
   name: 'documents',
   title: 'Documents',
-  adds: 'NDAs, agreements and offers that write themselves from your own templates when a deal is won or someone is hired.',
+  adds: 'NDAs, agreements and offers that write themselves from your own templates when a deal is won or someone is hired. Sent to sign online: each side signs by a private link, and the signed PDF carries its own trail.',
   entities: {
     // Owners only: agreements hold fees, and what each person earns. Changed through /api/document, which keeps the steps in order.
     documents: { one: 'Document', read: ['owner'], write: ['owner'], fields: [

@@ -31,7 +31,7 @@ Hubs are in English for now, and the CSV import reads column names in English an
 
 | Part | What it gives | Needs |
 |---|---|---|
-| `core/` | Login check, roles, records with history, forms, charts, settings, the sync engine, People, Access and Setup, the Today page, "what you would get if you connect this", and a weekly backup of the database when a bucket is bound (`core/server/backup.js`, restore with `restore.mjs`) | |
+| `core/` | Login check, roles, records with history, forms, charts, settings, the sync engine, People, Access and Setup, the Today page, "what you would get if you connect this", a weekly backup of the database when a bucket is bound (`core/server/backup.js`, restore with `restore.mjs`) and a daily copy outside Cloudflare ([`examples/backup.yml`](examples/backup.yml)). A strip tells people when the connection drops or a newer version is out, and owners read what broke in Setup. The abuse cases and the test for each: [ABUSE-CASES.md](ABUSE-CASES.md) | |
 | `modules/financials` | KPI dashboard, month against month, alerts, forecast, locked plan, actuals, forecast vs actual, cash by week, margin by client, invoices | |
 | `modules/crm` | Clients, deals board with your own stages, trail of notes | |
 | `modules/services` | Who works for which client, fees and pay (fixed or by the hour), days and hours worked, invoice drafts | |
@@ -39,7 +39,8 @@ Hubs are in English for now, and the CSV import reads column names in English an
 | `modules/time` | A timer for each person and client, missed time reported and answered by an owner, weeks approved by someone else, agreed against approved hours by month. Approved hours become the days and hours that invoices, pay and margins use | `services` |
 | `modules/workload` | Weekly work per seat, and a warning when it grows past the agreement | `services` |
 | `modules/reviews` | 30-day, 60-day and quarterly reviews. Each has an internal meeting first, then the client one, with surveys for both and an action plan | `services` |
-| `modules/documents` | NDAs, agreements and offers that write themselves from [your own templates](modules/documents/templates/README.md) when a deal is won or someone is hired. A person checks, prints and sends them | |
+| `modules/documents` | NDAs, agreements and offers that write themselves from [your own templates](modules/documents/templates/README.md) when a deal is won or someone is hired. A person checks each one, then sends it to sign online: each side signs by a private link, with no account, and the signed PDF carries its certificate (who, when, from where, and the fingerprint of the text) | |
+| `modules/client-invoices` | The invoice your client reads: in English, with your look and your ACH details, made from the legal one of your billing system and approved by an owner before it goes | `financials` |
 | `modules/hiring` | Board of candidates with your own stages. Once hired, they join your people | |
 | `modules/guides` | The business's own processes and AI prompts | |
 | `modules/home` | The whole business on one page: each goal against its own line, the cash of the next weeks, what needs a look | |
@@ -47,7 +48,7 @@ Hubs are in English for now, and the CSV import reads column names in English an
 | `modules/files` | Signed agreements and NDAs of each client, in a private bucket, with a record of who opened them | |
 | `modules/portal` | The page a client or a partner reads: its seats, team, invoices and signed papers. Closed until an owner opens each one | `services` |
 | `modules/ai` | People connect their own AI assistant, which can only read, with the same roles as the hub. A client is left out until it agrees | |
-| `connectors/` | Alegra and CSV files. Others follow [one contract](connectors/README.md) | |
+| `connectors/` | Alegra (invoices with their credit notes, bills, payments, bank balances) and CSV files. Others follow [one contract](connectors/README.md) | |
 | `themes/` | [The look](themes/README.md): colours, letters and logo | |
 
 **Must have for every owner:** Today plus `financials`. That is the least you need to decide: what came in, what it cost, what is left, how many weeks of cash, who owes you, and what changed. Everything else is optional.
