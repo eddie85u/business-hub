@@ -31,7 +31,7 @@ Hubs are in English for now, and the CSV import reads column names in English an
 
 | Part | What it gives | Needs |
 |---|---|---|
-| `core/` | Login check, roles, records with history, forms, charts, settings, the sync engine, People, Access and Setup, the Today page, "what you would get if you connect this", a weekly backup of the database when a bucket is bound (`core/server/backup.js`, restore with `restore.mjs`) and a daily copy outside Cloudflare ([`examples/backup.yml`](examples/backup.yml)). A strip tells people when the connection drops or a newer version is out, and owners read what broke in Setup. The abuse cases and the test for each: [ABUSE-CASES.md](ABUSE-CASES.md) | |
+| `core/` | Login check, roles, records with history, forms, charts, settings, the sync engine, People, Access and Setup, the Today page, "what you would get if you connect this", a weekly backup of the database when a bucket is bound (`core/server/backup.js`, restore with `restore.mjs`) and a copy outside Cloudflare, by hand or on a timer ([`examples/backup.yml`](examples/backup.yml)). A strip tells people when the connection drops or a newer version is out, and owners read what broke in Setup. The abuse cases and the test for each: [ABUSE-CASES.md](ABUSE-CASES.md) | |
 | `modules/financials` | KPI dashboard, month against month, alerts, forecast, locked plan, actuals, forecast vs actual, cash by week, margin by client, invoices | |
 | `modules/crm` | Clients, deals board with your own stages, trail of notes | |
 | `modules/services` | Who works for which client, fees and pay (fixed or by the hour), days and hours worked, invoice drafts | |

@@ -1,5 +1,5 @@
 # Copy this file to .github/workflows/backup.yml in your hub's own private repo, and put your database name and account ID in it.
-# A full copy of the live database every morning, kept 90 days as an artifact of this private repo.
+# A full copy of the live database every morning (a timer uses about 30 free Actions minutes a month: delete `schedule` to run it by hand only), kept 90 days as an artifact of this private repo.
 # It is the copy outside Cloudflare: the weekly one (business-hub/core/server/backup.js) lives in the same account as the hub.
 # It holds everything, pay and fees included: the repo stays private, and a copy never goes in git or a chat.
 # To use one: download the artifact of the day wanted and load it into a NEW database made empty
